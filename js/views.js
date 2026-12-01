@@ -1,6 +1,17 @@
 /* 일본어 공부방 · views */
 'use strict';
-const TABS = [['today', '今', '오늘'], ['study', '学', '공부'], ['record', '記', '기록'], ['test', '試', '시험'], ['talk', '話', '회화'], ['stats', '力', '내 실력']];
+// 메뉴 5개: 홈 · 지식 지도 · 내 노트 · 학습 · 분석 (예전 탭 이름은 그대로 두고 메뉴로 묶어요)
+const NAV_ICON = {
+  today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2.6"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.5 6.5 10 10M17.4 7.3 14 10.5M7.6 17.6 10.2 13.8M17.3 16.7 14 13.5"/></svg>',
+  note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>',
+  learn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/></svg>',
+  stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>',
+};
+const TABS = [['today', NAV_ICON.today, '홈'], ['map', NAV_ICON.map, '지식 지도'], ['note', NAV_ICON.note, '내 노트'], ['learn', NAV_ICON.learn, '학습'], ['stats', NAV_ICON.stats, '분석']];
+const TAB_GROUP = { study: 'note', record: 'note', note: 'note', test: 'learn', talk: 'learn', learn: 'learn' };
+const NOTE_SUBS = [['grammar', '문법', 'study'], ['vocab', '단어', 'study'], ['kanji', '한자', 'study'], ['lesson', '수업 기록', 'record'], ['memo', '회화 모임', 'record']];
+const LEARN_SUBS = [['test', '시험·문제', 'test'], ['drill', '순간 작문', 'talk'], ['role', '롤플레이', 'talk']];
 const DEFAULT_BOOKS = ['우키우키 상권', '우키우키 하권', '기타'];
 const books = () => (App.state.books && App.state.books.length) ? App.state.books : DEFAULT_BOOKS;
 const profile = () => Object.assign({ name: '일본어 공부방', sub: 'N5 → N2 · 워홀 준비' }, App.state.profile || {});
@@ -16,14 +27,28 @@ const md = s => { if (!s) return ''; const [, m, d] = s.split('-'); return `${+m
 
 function nav(tab, sub) {
   TTS.stop(); ensureToday();
+  // 메뉴 묶음: 내 노트 = 문법·단어·한자·수업 기록, 학습 = 시험·순간 작문·롤플레이
+  if (tab === 'note') { const x = NOTE_SUBS.find(n => n[0] === sub) || NOTE_SUBS[0]; tab = x[2]; sub = x[0]; }
+  if (tab === 'learn') { const x = LEARN_SUBS.find(n => n[0] === sub) || LEARN_SUBS[0]; tab = x[2]; sub = x[0] === 'test' ? undefined : x[0]; }
+  if (tab === 'map' && typeof renderMap !== 'function') tab = 'today';
   App.tab = tab; App.sub = sub;
-  try { localStorage.setItem('jp.tab', tab); } catch { }
-  $$('.nav [data-tab], .tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const grp = TAB_GROUP[tab] || tab;
+  try { localStorage.setItem('jp.tab', grp); } catch { }
+  $$('.nav [data-tab], .tabbar [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === grp));
   const v = $('#view'); v.innerHTML = ''; window.scrollTo(0, 0);
-  ({ today: renderToday, study: renderStudy, record: renderRecord, test: renderTest, talk: renderTalk, stats: renderStats, settings: renderSettings })[tab](v, sub);
+  ({ today: renderToday, map: renderMap, study: renderStudy, record: renderRecord, test: renderTest, talk: renderTalk, stats: renderStats, settings: renderSettings })[tab](v, sub);
+  if (grp === 'note' || grp === 'learn') groupStrip(v, grp, tab, sub);
   $('#unitFoot').textContent = '학원 진도 · ' + unitText();
   const pr = profile(); const lg = $('.side .logo'); if (lg) { lg.firstChild.textContent = pr.name; $('small', lg).textContent = pr.sub; }
   document.title = pr.name;
+}
+// 내 노트 · 학습 메뉴 위의 하위 메뉴 줄 (안쪽 화면의 예전 탭 줄은 숨겨요)
+function groupStrip(v, grp, tab, sub) {
+  const list = grp === 'note' ? NOTE_SUBS : LEARN_SUBS;
+  const cur = grp === 'note' ? (tab === 'study' ? (sub || 'vocab') : (sub || 'lesson')) : (tab === 'test' ? 'test' : (sub || 'drill'));
+  const old = v.querySelector('.top .tabs'); if (old) old.remove();
+  v.prepend(h('div', { class: 'gstrip-tabs' }, h('b', {}, grp === 'note' ? '내 노트' : '학습'),
+    h('div', { class: 'tabs' }, list.map(([k, label, t]) => h('button', { class: k === cur ? 'on' : '', onclick: () => nav(t, k === 'test' ? undefined : k) }, label)))));
 }
 function pageHead(title, subtitle, right) {
   return h('div', { class: 'top' }, h('div', {}, h('h1', {}, title), subtitle ? h('p', {}, subtitle) : null), right || null);
@@ -51,42 +76,88 @@ async function getDay() {
   if (App.db) { const s = await App.db.doc(path).get().catch(() => null); if (s?.exists) d = JSON.parse(JSON.stringify(s.data())); }
   if (!d) { d = buildDay(); if (App.db) mergeWrite(path, cur => cur || d).then(m => { if (m && m.sec && App.dayDoc === d && !Object.values(d.sec).some(x => x.done)) App.dayDoc = m; }).catch(() => {}); }
   // 오늘 세트를 만든 뒤에 한자 묶음·문법 비교가 생겼으면 오늘 세트에 더해요
-  if (d.sec && (!d.sec.kanji || !d.sec.gram)) {
+  if (d.sec && (!d.sec.kanji || !d.sec.gram || !d.sec.weak)) {
     const add = {};
+    if (!d.sec.weak) add.weak = d.sec.weak = weakSection((d.sec.lesson?.refs || []).map(r => r.id));
     if (!d.sec.kanji) add.kanji = d.sec.kanji = Object.assign({ done: false }, pickDailyGroup('k') || { gid: null });
     if (!d.sec.gram) add.gram = d.sec.gram = Object.assign({ done: false }, pickDailyGroup('g') || { gid: null });
     if (App.db) mergeWrite(path, cur => { if (!cur?.sec) return null; for (const [k, v] of Object.entries(add)) if (!cur.sec[k]) cur.sec[k] = v; return cur; }).catch(() => {});
   }
   App.dayDoc = d; return d;
 }
+/* ---------- 오늘의 복습 단어 20개 구성 ----------
+   복습할 때 된 것 8 (오래 밀린 것·많이 틀린 것 먼저) + 내가 추가한 단어 4 (먼저 배정)
+   + 요즘 공부한 한자가 들어간 단어 3 + 처음 보는 단어 5개 이상 → 모자라면 외울 단어에서 골고루 */
+const REVIEW_MIX = { check: 4, due: 8, add: 4, kanji: 3, fresh: 5, total: 20 };
+function recentKanjiChars(days = 7, extraGid) {
+  const from = addDays(App.today, -days), gids = new Set(extraGid ? [extraGid] : []);
+  for (const [gid, e] of Object.entries(App.gs?.k || {})) if (e?.last && e.last >= from) gids.add(gid);
+  const set = new Set();
+  for (const gid of gids) for (const id of findGroup('k', gid)?.ids || []) { const k = App.byId[id]; if (k?.c) set.add(k.c); }
+  return set;
+}
+function buildReview(kanjiGid) {
+  const t = App.today, yest = addDays(t, -1), lv = targetLevel();
+  const used = new Set(), mix = { check: [], due: [], add: [], kanji: [], fresh: [], more: [] };
+  const okId = id => App.byId[id] && !App.alias[id] && !used.has(id);
+  const take = (key, ids, n) => { for (const id of ids) { if (mix[key].length >= n) break; if (!okId(id)) continue; used.add(id); mix[key].push(id); } };
+  const rows = []; for (const chunk of Object.values(App.prog)) for (const [id, p] of Object.entries(chunk)) if (App.byId[id] && !App.alias[id]) rows.push([id, p]);
+  const shownYest = p => p.qa && ymd(new Date(p.qa)) === yest;
+  // ⓪ 익힘 확인: 익힌 지 1주·1달 된 단어 (오래된 것부터, 하루 4개까지)
+  take('check', rows.filter(([id, p]) => p.s === 'm' && p.nx && p.nx <= t && App.byId[id]?.t === 'v').sort((a, b) => String(a[1].nx).localeCompare(String(b[1].nx))).map(([id]) => id), REVIEW_MIX.check);
+  // ① 내가 추가한 단어 (먼저)
+  take('add', rows.filter(([, p]) => p.add && p.s !== 'm').sort((a, b) => String(a[1].add).localeCompare(String(b[1].add))).map(([id]) => id), REVIEW_MIX.add);
+  // ② 복습할 때 된 것: 오래 밀릴수록·많이 틀릴수록 먼저, 어제 나온 건 뒤로, 같은 점수는 섞어서
+  const dueRows = rows.filter(([id, p]) => p.nx && p.nx <= t && p.s !== 'n' && p.s !== 'm' && !used.has(id));
+  const score = ([, p]) => daysBetween(p.nx, t) + (p.w || 0) * 0.7 - (shownYest(p) ? 3 : 0) + Math.random() * 1.5;
+  take('due', dueRows.map(r => [r[0], score(r)]).sort((a, b) => b[1] - a[1]).map(x => x[0]), REVIEW_MIX.due);
+  // ③ 요즘 공부한 한자가 들어간 단어 (아직 익힘 아닌 것, 오래 안 나온 것부터)
+  const chars = recentKanjiChars(7, kanjiGid);
+  if (chars.size) {
+    const kw = allVocab().filter(v => (v.l || 0) >= lv - 1 && status(v.id) !== 'm' && [...v.w].some(ch => chars.has(ch)));
+    take('kanji', kw.map(v => [v.id, (P(v.id)?.qa || 0) + Math.random() * 864e5]).sort((a, b) => a[1] - b[1]).map(x => x[0]), REVIEW_MIX.kanji);
+  }
+  // ④ 처음 보는 단어: 학원에서 배운 단어 중 아직 문제로 안 나온 것 → 없으면 목표 레벨 새 단어
+  const others = mix.check.length + mix.due.length + mix.add.length + mix.kanji.length;
+  const freshN = Math.max(REVIEW_MIX.fresh, REVIEW_MIX.total - others);
+  const never = id => !P(id)?.qa;
+  take('fresh', shuffle(allVocab().filter(v => ['a', 'l'].includes(status(v.id)) && never(v.id)).map(v => v.id)), freshN);
+  if (mix.fresh.length < REVIEW_MIX.fresh) take('fresh', shuffle(allVocab().filter(v => v.l === lv && status(v.id) === 'n').map(v => v.id)), REVIEW_MIX.fresh);
+  // ⑤ 모자라면 외울 단어에서 골고루
+  const have = () => mix.check.length + mix.due.length + mix.add.length + mix.kanji.length + mix.fresh.length + mix.more.length;
+  if (have() < REVIEW_MIX.total) take('more', balancedPick(learnVocab().filter(id => !used.has(id))), REVIEW_MIX.total - have());
+  const ids = shuffle([...mix.check, ...mix.due, ...mix.add, ...mix.kanji, ...mix.fresh, ...mix.more]);
+  return { ids, mix: { check: mix.check.length, due: mix.due.length, add: mix.add.length, kanji: mix.kanji.length, fresh: mix.fresh.length, more: mix.more.length } };
+}
 function buildDay() {
   const due = dueCount();
-  // 복습할 때가 된 것 (최대 12개) + 외울 단어(학원에서 배움·학습 중)에서 골고루 → 합쳐서 20개 안팎
-  let review = dueItems(Math.min(12, due));
-  review = review.concat(balancedPick(learnVocab().filter(id => !review.includes(id)), Math.max(8, 20 - review.length)));
+  const kpick = pickDailyGroup('k');
+  const rv = buildReview(kpick?.gid);
+  let review = rv.ids;
   // 수업에서 배운 문법은 3일 뒤·1주 뒤에 다시 나와요
   const back = App.lessons.filter(L => L.date && [3, 7].includes(daysBetween(L.date, App.today))).flatMap(L => L.grammarIds || []);
   review = [...new Set(back.slice(0, 4).concat(review))];
-  if (review.length < 8) {
-    const extra = balancedPick(allVocab().filter(v => ['a', 'l'].includes(status(v.id)) && !review.includes(v.id)).map(v => v.id), 10 - review.length);
-    review = review.concat(extra);
-  }
-  if (review.length < 6) review = review.concat(shuffle(allVocab().filter(v => v.l === targetLevel() && status(v.id) === 'n')).slice(0, 8 - review.length).map(v => v.id));
   const last = App.lessons[0];
   const unseen = q => !q.seen;
   let lessonQ = last ? bankQuestions((q, b) => b.source === last.id && q.area !== 'l' && unseen(q)) : [];
-  if (lessonQ.length < 6) lessonQ = lessonQ.concat(bankQuestions(q => q.area !== 'l' && unseen(q) && !lessonQ.find(x => x.id === q.id)));
+  if (lessonQ.length < 6) lessonQ = lessonQ.concat(bankQuestions((q, b) => b.source !== 'focus' && q.area !== 'l' && unseen(q) && !lessonQ.find(x => x.id === q.id)));
   const drill = shuffle(App.drill.filter(d => !drillDone(d) && !d.del)).slice(0, 3).map(d => d.id);
   return {
     date: App.today, round: 1, due,
     sec: {
-      review: { ids: review, done: false },
+      review: { ids: review, mix: rv.mix, done: false },
       lesson: { refs: lessonQ.slice(0, 6).map(q => ({ bank: q.bank, id: q.id })), lessonIds: last ? (last.grammarIds || []).concat(last.vocabIds || []).slice(0, 12) : [], done: false },
-      kanji: Object.assign({ done: false }, pickDailyGroup('k') || { gid: null }),
+      kanji: Object.assign({ done: false }, kpick || { gid: null }),
       gram: Object.assign({ done: false }, pickDailyGroup('g') || { gid: null }),
       drill: { ids: drill, done: false },
+      weak: weakSection(lessonQ.slice(0, 6).map(q => q.id)),
     },
   };
+}
+/* 오늘 세트 '약점 문법': 약점 노트 문제 5개 */
+function weakSection(exclude = []) {
+  if (!focusIds().length) return { refs: [], done: false, off: true };
+  return { refs: focusQuestions(5, new Set(exclude)).map(q => ({ bank: q.bank, id: q.id })), done: false };
 }
 /* 파트 완료 표시: 시작한 날짜의 세트에, 그 파트만 '완료'로 저장 (다른 기기·새로 불러온 세트와 섞여도 안 사라지게) */
 function markSectionDone(date, key, s, round = 1) {
@@ -107,56 +178,60 @@ function saveDay() {
     .then(m => { if (m && App.dayDoc?.date === m.date) for (const k of Object.keys(m.sec || {})) if (m.sec[k]?.done && App.dayDoc.sec[k]) App.dayDoc.sec[k].done = true; }).catch(() => {});
 }
 
+const ONIGIRI_SVG = '<svg viewBox="0 0 100 92" width="58" height="54" aria-hidden="true"><path d="M50 6c8 0 14 6 20 16l20 38c6 12-2 26-16 26H26C12 86 4 72 10 60l20-38C36 12 42 6 50 6z" fill="#fff" stroke="#5A4048" stroke-width="3"/><rect x="28" y="60" width="44" height="26" rx="4" fill="#5A4048"/><circle cx="40" cy="44" r="3.2" fill="#5A4048"/><circle cx="60" cy="44" r="3.2" fill="#5A4048"/><path d="M45 51q5 5 10 0" stroke="#5A4048" stroke-width="2.6" fill="none" stroke-linecap="round"/><ellipse cx="33" cy="51" rx="5" ry="3" fill="#FFC1CF"/><ellipse cx="67" cy="51" rx="5" ry="3" fill="#FFC1CF"/></svg>';
 async function renderToday(v) {
   const dd = daysBetween(App.today, examDate());
   const d = new Date();
   const wd = '일월화수목금토'[d.getDay()];
-  v.append(pageHead(`${d.getMonth() + 1}월 ${d.getDate()}일 ${wd}요일, 오늘의 공부`, '학원 가기 전 30분에 맞춰 구성했어요',
-    h('div', { class: 'dday' }, h('b', {}, dd > 0 ? `D-${dd}` : dd === 0 ? 'D-DAY' : '완료'), h('div', {}, nextExam().name, h('br'), md(examDate())))));
+  const greet = h('span', {}, '오늘의 공부');
+  // 한 화면에 들어오게: 머리 한 줄 → 왼쪽 오늘의 세트 / 오른쪽 내 실력 한 장
+  v.append(h('div', { class: 'thead' },
+    h('div', { class: 'hhead' }, h('h1', {}, `${d.getMonth() + 1}월 ${d.getDate()}일 ${wd}요일`), greet),
+    h('div', { class: 'tdday' }, h('b', {}, dd > 0 ? `D-${dd}` : dd === 0 ? 'D-DAY' : '완료'), h('span', {}, nextExam().name))));
   const lr = App.state.autoGen?.lastResult;
-  if (lr && lr.date === App.today) v.append(h('div', { class: 'note ' + (lr.ok ? '' : 'warn') }, lr.ok ? (lr.n ? `오늘 ${lr.at}에 새 문제 ${lr.n}개를 만들어 두었어요. 오늘 세트와 시험에 섞여 나와요.` : `오늘 아침 자동 만들기: ${lr.msg || '건너뜀'}`) : `오늘 아침 자동 문제 만들기에 실패했어요 (${lr.msg || ''}). 설정에서 "지금 한 번 만들기"를 눌러 보세요.`));
-  // 왼쪽: 오늘의 세트 / 오른쪽: 준비도 + 학습 상태를 위아래로
-  const grid = h('div', { class: 'grid2 home-top' }); v.append(grid);
-  const setCard = card('오늘의 세트', '', h('div', { class: 'muted' }, '불러오는 중…'));
-  const rightCol = h('div', { class: 'home-side' });
-  grid.append(setCard, rightCol);
-  // readiness
+  if (lr && lr.date === App.today && !lr.ok) v.append(h('div', { class: 'note warn' }, `오늘 아침 자동 문제 만들기에 실패했어요 (${lr.msg || ''}). 설정에서 "지금 한 번 만들기"를 눌러 보세요.`));
+  v.append(resumeBanner());
+  const grid = h('div', { class: 'tgrid' }); v.append(grid);
+  if (typeof gmapStrip === 'function') v.append(gmapStrip());
+  const setCard = h('section', { class: 'card tset' }, h('div', { class: 'muted' }, '불러오는 중…'));
+  const side = h('section', { class: 'card tside' });
+  grid.append(setCard, side);
+  // 내 실력: 영역별 정답률(2×2) + 학습 상태 막대 + 최근 수업 한 줄
   const acc = areaAccuracy(14);
-  const bars = Object.entries(AREA).map(([a, name]) => { const [o, n] = acc[a]; const p = n ? Math.round(o / n * 100) : null; return { a, name, p, n }; });
+  const bars = Object.entries(AREA_UI).map(([a, name]) => { const [o, n] = acc[a]; return { a, name, p: n ? Math.round(o / n * 100) : null }; });
   const measured = bars.filter(b => b.p != null);
-  const weakest = measured.length ? measured.reduce((x, y) => (y.p < x.p ? y : x)) : null;
-  rightCol.append(card(`N${targetLevel()} 준비도`, '지난 2주 정답률',
-    ...bars.map(b => h('div', { class: 'bar' + (weakest && b.a === weakest.a && measured.length > 1 ? ' weak' : '') }, h('div', { class: 'l' }, b.name, h('b', {}, b.p == null ? '기록 없음' : b.p + '%')), h('div', { class: 'tr' }, h('div', { style: `width:${b.p || 0}%` })))),
-    weakest && measured.length > 1 ? h('div', { class: 'tip' }, `${weakest.name}이(가) 가장 낮아요. 오늘 세트와 영역 집중 시험으로 보강해 보세요.`) : h('div', { class: 'tip soft' }, '문제를 풀수록 영역별 정답률이 쌓여요. 먼저 시험 탭의 진단 모의고사를 추천해요.')));
-  const g3 = h('div', { class: 'home-bottom' }); v.append(g3);
-  // last lesson
-  const L = App.lessons[0];
-  g3.append(card('최근 수업 노트', L ? md(L.date) : '',
-    L ? h('div', { class: 'note-mini', onclick: () => showLesson(L) },
-      h('span', { class: 'chip c-blue' }, L.unit || ''), h('div', { class: 'g jp-serif', lang: 'ja' }, L.note?.title || '수업 기록'), h('div', { class: 'muted' }, L.note?.sub || ''),
-      h('div', { class: 'meta' }, h('span', { class: 'chip c-gray' }, `단어 ${(L.vocabIds || []).length}`), h('span', { class: 'chip c-gray' }, `문법 ${(L.grammarIds || []).length}`), h('span', { class: 'chip c-gray' }, `예문 ${L.exCount || 0}`)),
-      h('ul', {}, (L.note?.apps || []).slice(0, 3).map(a => h('li', { lang: 'ja' }, a))))
-      : h('div', { class: 'empty sm' }, '아직 수업 기록이 없어요.', h('br'), h('button', { class: 'btn sm', onclick: () => nav('record') }, '첫 수업 기록하기'))));
-  // status
+  const weakest = measured.length > 1 ? measured.reduce((x, y) => (y.p < x.p ? y : x)) : null;
   const st = levelStats(targetLevel());
-  const seg = (k, color) => h('div', { style: `width:${st[k] / st.total * 100}%;background:${color}` });
-  rightCol.append(card(`N${targetLevel()} 항목 학습 상태`, `전체 ${st.total}개`,
-    h('div', { class: 'stack' }, seg('m', 'var(--ok)'), seg('l', 'var(--amber)'), seg('n', 'var(--empty)')),
-    h('div', { class: 'legend' }, [['m', '익힘', 'var(--ok)'], ['l', '학습 중', 'var(--amber)'], ['n', '미학습', 'var(--empty)']].map(([k, n, c]) => h('div', { style: `--c:${c}` }, h('i', { style: `background:${c}` }), h('span', { class: 'muted sm' }, n), h('b', {}, st[k])))),
-    h('p', { class: 'muted sm' }, '서로 다른 시험(2시간 이상 간격)에서 3번 연속 맞히면 "익힘"이 돼요. 익힘 뒤에도 3·7·15·30일 뒤 확인 문제가 나와요')));
+  const pct = k => st.total ? st[k] / st.total * 100 : 0;
+  const L = App.lessons[0];
+  side.append(
+    h('h2', {}, `N${targetLevel()} 내 실력`, h('span', {}, '최근 2주 정답률')),
+    h('div', { class: 'tacc' }, bars.map(b => h('div', { class: 'ta' + (weakest && b.a === weakest.a ? ' weak' : '') },
+      h('div', { class: 'tal' }, h('span', {}, b.name), h('b', {}, b.p == null ? '–' : b.p + '%')),
+      h('div', { class: 'tr' }, h('div', { style: `width:${b.p || 0}%` }))))),
+    weakest ? h('p', { class: 'ttip' }, `${josa(weakest.name, '이', '가')} 가장 약해요 → 영역 집중으로 보강`) : h('p', { class: 'ttip soft' }, '문제를 풀면 영역별 정답률이 쌓여요'),
+    h('div', { class: 'tstat' },
+      h('div', { class: 'tstl' }, h('span', {}, '학습 상태'), h('span', { class: 'muted' }, `전체 ${st.total}개`)),
+      h('div', { class: 'stack' }, h('div', { style: `width:${pct('m')}%;background:var(--ok)` }), h('div', { style: `width:${pct('l')}%;background:var(--amber)` }), h('div', { style: `width:${pct('n')}%;background:var(--empty)` })),
+      h('div', { class: 'tleg' }, [['m', '익힘', 'var(--ok)'], ['l', '학습 중', 'var(--amber)'], ['n', '미학습', 'var(--empty)']].map(([k, n, c]) => h('button', { class: 'tlegb', title: '눌러서 단어·한자·문법별로 보기', onclick: () => statusBreakdown(k, n, st) }, h('i', { style: `background:${c}` }), n, ' ', h('b', {}, st[k]))))),
+    L ? h('button', { class: 'tlast', onclick: () => showLesson(L) }, h('span', { class: 'muted' }, `최근 수업 ${md(L.date)}`), h('b', { lang: 'ja' }, L.note?.title || L.unit || '수업 노트'), h('i', {}, '›'))
+      : h('button', { class: 'tlast', onclick: () => nav('record') }, h('span', { class: 'muted' }, '수업 기록'), h('b', {}, '첫 수업 기록하기'), h('i', {}, '›')));
   // build set
   const day = await getDay();
   setCard.innerHTML = '';
   const sec = day.sec;
   const kgG = sec.kanji?.gid && findGroup('k', sec.kanji.gid), ggG = sec.gram?.gid && findGroup('g', sec.gram.gid);
   const rows = [
-    ['review', `복습 단어 ${sec.review.ids.length}개`, '외울 단어에서 골고루' + ((day.due || 0) ? ` + 복습할 때 된 것 (${day.due}개 중 오래된 것부터)` : ''), 'c-green', '복습', Math.max(4, sec.review.ids.length * 0.6 | 0)],
+    ['review', `복습 단어 ${sec.review.ids.length}개`, reviewDesc(sec.review, day.due), 'c-green', '복습', Math.max(4, sec.review.ids.length * 0.6 | 0)],
     ['lesson', (sec.lesson.refs.length || sec.lesson.lessonIds.length) ? `수업 문항 ${sec.lesson.refs.length || Math.min(6, sec.lesson.lessonIds.length)}개` : '수업 문항', App.lessons[0] ? (App.lessons[0].unit || '') + ' · ' + (App.lessons[0].note?.title || '') : '수업 기록 후 생성돼요', 'c-blue', '학원', 7],
+    sec.weak && !sec.weak.off && sec.weak.refs?.length ? ['weak', `약점 문법 ${sec.weak.refs.length}문항`, `★약점 표시한 문법 ${focusIds().length}개에서`, 'c-weak', '약점', 5] : null,
     sec.kanji && kgG ? ['kanji', `한자 묶음 · ${kgG.title}`, (sec.kanji.fresh ? '새 묶음' : '복습 묶음') + ` ${kgG.ids.map(id => App.byId[id]?.c).join('')}` + (sec.kanji.rev?.length ? ` + 복습 ${sec.kanji.rev.length}묶음` : ''), 'c-red', '한자', 8] : null,
     sec.gram && ggG ? ['gram', `문법 비교 · ${ggG.title}`, '비슷한 문법을 나란히 보고 골라 보기', 'c-blue', '문법', 6] : null,
     ['drill', `순간 작문 ${sec.drill.ids.length || 3}문장`, '한국어 → 일본어로 바로 말하기', 'c-amber', '회화', 6],
   ].filter(Boolean);
   const doneCount = rows.filter(r => sec[r[0]]?.done).length;
+  const left = rows.length - doneCount;
+  greet.textContent = left === rows.length ? `오늘도 한 입씩! ${left}개 남았어요` : left > 0 ? `좋아요! ${left}개만 더 하면 끝` : '오늘 세트 끝! 수고했어요';
   setCard.append(h('h2', {}, '오늘의 세트' + ((day.round || 1) > 1 ? ` · ${day.round}회차` : ''), h('span', {}, `${doneCount} / ${rows.length} 완료`)));
   let firstOpen = null;
   rows.forEach(([key, title, desc, cls, tag, min], idx) => {
@@ -170,10 +245,20 @@ async function renderToday(v) {
   setCard.append(h('div', { class: 'setfoot' }, h('p', {}, firstOpen ? `순서대로 하면 약 ${rows.reduce((a, r) => a + (sec[r[0]].done ? 0 : r[5]), 0)}분이에요` : '오늘 세트를 모두 마쳤어요!'),
     firstOpen ? h('button', { class: 'btn', onclick: () => startSection(firstOpen) }, doneCount ? '이어서 시작 →' : '세트 시작 →') : h('div', { class: 'row tight gap' }, h('button', { class: 'btn ghost', onclick: () => nav('test') }, '시험 탭'), h('button', { class: 'btn', onclick: e => newRound(e.currentTarget) }, '새 세트 받기 →'))));
 }
+function reviewDesc(r, due) {
+  const m = r.mix;
+  if (!m) return '외울 단어에서 골고루' + (due ? ` + 복습할 때 된 것 (${due}개 중 오래된 것부터)` : '');
+  return [m.check && `익힘 확인 ${m.check}`, m.due && `복습 ${m.due}`, m.add && `내가 추가 ${m.add}`, m.kanji && `한자 연계 ${m.kanji}`, (m.fresh || 0) + (m.more || 0) && `새 단어 ${(m.fresh || 0) + (m.more || 0)}`].filter(Boolean).join(' · ');
+}
+/* 수업 문제가 모자랄 때: 최근 수업 4개에서 오래 안 나온 단어·문법을 돌려가며 */
+function lessonFallbackIds(n = 6) {
+  const ids = [...new Set(App.lessons.slice(0, 4).flatMap(L => [...(L.grammarIds || []), ...(L.vocabIds || [])]))].filter(id => App.byId[id] && status(id) !== 'm');
+  return ids.map(id => [id, (P(id)?.qa || 0) + Math.random() * 3600e3]).sort((a, b) => a[1] - b[1]).slice(0, n).map(x => x[0]);
+}
 /* 세트를 다 풀면 같은 날에도 새 세트를 하나 더 받아요 (정답률·진도는 푼 만큼 그대로 쌓여요) */
 /* 오늘 세트에서 화면에 보이는 파트 (청해는 따로 풀기로 해서 빼요) */
-const SET_ORDER = ['review', 'lesson', 'kanji', 'gram', 'drill'];
-function setKeys(sec) { return SET_ORDER.filter(k => sec[k] && !((k === 'kanji' && !(sec.kanji.gid && findGroup('k', sec.kanji.gid))) || (k === 'gram' && !(sec.gram.gid && findGroup('g', sec.gram.gid))))); }
+const SET_ORDER = ['review', 'lesson', 'weak', 'kanji', 'gram', 'drill'];
+function setKeys(sec) { return SET_ORDER.filter(k => sec[k] && !(k === 'weak' && (sec.weak.off || !sec.weak.refs?.length)) && !((k === 'kanji' && !(sec.kanji.gid && findGroup('k', sec.kanji.gid))) || (k === 'gram' && !(sec.gram.gid && findGroup('g', sec.gram.gid))))); }
 async function newRound(btn) {
   btn.disabled = true;
   const cur = await getDay();
@@ -201,18 +286,48 @@ async function startSection(key) {
   if (key === 'gram') { if (!s.gid) return toast('오늘 할 문법 비교가 없어요.'); studyGrammarGroup(s.gid, { onFinish: finish, onDone: () => nav('today'), onExit: () => nav('today'), doneText: '오늘 화면으로' }); return; }
   if (key === 'drill') { const o = overlay('순간 작문'); drillRunner(o.body, s.ids.length ? s.ids : null, () => { finish(); o.close(); nav('today'); }, () => { o.close(); nav('today'); }); return; }
   let qs = [];
-  if (key === 'review') qs = s.ids.map(id => ruleQ(id));
+  if (key === 'review') qs = mixPara(s.ids.map(id => ruleQ(id)), 3); // 일부는 바꿔 말하기 문제로
   // 세트를 만든 뒤에 문제 은행이 채워졌으면, 지금 있는 문제로 채워요
   const topUp = (refs, want, filter) => { const have = new Set(refs.map(r => r.id)); const add = shuffle(bankQuestions(q => !q.seen && !have.has(q.id) && filter(q))).slice(0, Math.max(0, want - refs.length)); if (add.length) { refs.push(...add.map(q => ({ bank: q.bank, id: q.id }))); saveDay(); } };
-  if (key === 'lesson') { topUp(s.refs, 6, q => q.area !== 'l'); qs = s.refs.map(resolveRef).filter(Boolean); if (qs.length < 3) qs = qs.concat(s.lessonIds.slice(0, 6).map(id => ruleQ(id))); }
+  if (key === 'lesson') { topUp(s.refs, 6, q => q.area !== 'l' && !q.focus && !String(q.bank).startsWith('focus')); qs = s.refs.map(resolveRef).filter(Boolean); if (qs.length < 3) qs = qs.concat(lessonFallbackIds(6).map(id => ruleQ(id))); }
   if (key === 'listen') { topUp(s.refs, 2, q => q.area === 'l'); qs = s.refs.map(resolveRef).filter(Boolean); }
+  if (key === 'weak') { qs = s.refs.map(resolveRef).filter(Boolean); if (qs.length < 3) qs = qs.concat(focusQuestions(5 - qs.length, new Set(qs.map(q => q.id)))); }
   qs = qs.filter(Boolean);
   if (!qs.length) {
     if (key === 'listen' || key === 'lesson') return offerGenerate(key === 'listen' ? 'l' : 'mix', () => { App.dayDoc = null; const nd = buildDay(); mergeWrite('day/' + App.today, cur => { if (cur?.sec) { nd.round = cur.round || 1; for (const k of Object.keys(nd.sec)) if (cur.sec[k]?.done) nd.sec[k] = cur.sec[k]; } return nd; }).then(() => nav('today')); });
     toast('풀 문제가 없어요.'); return;
   }
-  const o = overlay({ review: '복습 단어', lesson: '수업 문항', listen: '청해' }[key]);
-  runQuiz(o.body, qs, { onExit: o.close, onDone: () => { o.close(); nav('today'); }, onFinish: finish, doneText: '오늘 화면으로' });
+  const o = overlay({ review: '복습 단어', lesson: '수업 문항', listen: '청해', weak: '약점 문법' }[key]);
+  runQuiz(o.body, qs, { onExit: o.close, onDone: () => { o.close(); nav('today'); }, onFinish: finish, doneText: '오늘 화면으로', resumeTitle: '오늘의 세트 · ' + { review: '복습 단어', lesson: '수업 문항', weak: '약점 문법' }[key], resumeSec: key });
+}
+/* 홈 학습 상태: 숫자를 누르면 단어·한자·문법별 개수와 목록으로 가는 버튼 */
+function statusBreakdown(k, label, st) {
+  const L = targetLevel(), by = st.by || {};
+  const go = (key, tab) => { m.close(); studyPrefs[key] = Object.assign(studyPrefs[key] || {}, { lv: String(L), st: k, q: '', g: '', src: '' }); savePrefs(); nav('study', tab); };
+  const m = modal(h('div', { class: 'sbd' }, h('h2', {}, `N${L} ${label} ${st[k]}개`), h('p', { class: 'muted sm' }, '홈의 학습 상태는 단어·한자·문법을 모두 합친 숫자예요.'),
+    ...[['v', '단어', 'vocab', 'vocab'], ['k', '한자', 'kanji', 'kanji'], ['g', '문법', 'grammar', 'grammar']].map(([t, n, key, tab]) => h('button', { class: 'pickrow', onclick: () => go(key, tab) }, h('b', {}, n), h('span', { class: 'muted' }, `${(by[t] || {})[k] || 0}개 · 목록 보기 →`))),
+    k === 'n' ? h('div', { class: 'row end' }, h('button', { class: 'btn ghost sm', onclick: () => { const ids = [...allVocab(), ...App.M.kanji, ...allGrammar()].filter(i => i.l === L && status(i.id) === 'n').map(i => i.id); m.close(); const n = bulkLearn(ids); toast(`${n}개를 학습 중으로 바꿨어요.`); nav('today'); } }, `N${L} 미학습 전부 학습 중으로`)) : null));
+}
+/* ---------- 홈: 다른 기기(또는 아까) 풀던 문제 이어서 풀기 ---------- */
+function resumeBanner() {
+  const box = h('div', { class: 'resume', hidden: true });
+  App.db.doc(RESUME_PATH).get().then(snap => {
+    const d = snap.exists ? snap.data() : null;
+    if (!d || !Array.isArray(d.qs) || !d.qs.length || Date.now() - (d.at || 0) > 3 * 864e5 || (d.done || 0) >= d.qs.length) return;
+    const when = new Date(d.at); const sameDay = d.day === App.today;
+    const t = `${sameDay ? '오늘' : md(d.day)} ${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+    box.append(h('span', { class: 'rs-ic', html: d.dev === '핸드폰' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>' }),
+      h('div', { class: 'rs-t' }, h('b', {}, `${d.dev || '다른 기기'}에서 풀던 문제 · ${d.title}`), h('span', { class: 'muted sm' }, `${t} · ${d.done || 0} / ${d.qs.length}문항 · 답한 것까지 저장됨`)),
+      h('div', { class: 'rs-bar' }, h('i', { style: `width:${(d.done || 0) / d.qs.length * 100}%` })),
+      h('div', { class: 'rs-b' }, h('button', { class: 'btn ghost sm', onclick: () => { clearResume(d.sid); box.remove(); } }, '그만두기'), h('button', { class: 'btn', onclick: () => resumeQuiz(d) }, '이어서 풀기')));
+    box.hidden = false;
+  }).catch(() => {});
+  return box;
+}
+function resumeQuiz(d) {
+  const o = overlay(d.title);
+  const onFinish = d.sec ? async () => { try { const day = await getDay(); const s = day.sec?.[d.sec]; if (s && day.date === d.day) markSectionDone(day.date, d.sec, s, day.round || 1); } catch { } } : undefined;
+  runQuiz(o.body, d.qs, { resume: d, resumeTitle: d.title, resumeSec: d.sec, onExit: () => { o.close(); nav('today'); }, onDone: () => { o.close(); nav('today'); }, onFinish, doneText: '홈으로' });
 }
 function offerGenerate(kind, after) {
   const ids = pickStudyIds(targetLevel(), 14);
@@ -230,7 +345,8 @@ function pickStudyIds(level, n) {
   const a = pool.filter(i => ['a', 'l'].includes(status(i.id)));
   const nn = pool.filter(i => status(i.id) === 'n');
   const g = a.filter(i => i.t === 'g');
-  const out = [...pick(g, Math.ceil(n * 0.4)), ...pick(a.filter(i => i.t === 'v'), Math.ceil(n * 0.35)), ...pick(nn, Math.ceil(n * 0.25))];
+  const recentG = recentGrammar(14).slice(0, Math.ceil(n * 0.25)).map(id => App.byId[id]).filter(Boolean);
+  const out = [...recentG, ...pick(g, Math.ceil(n * 0.4)), ...pick(a.filter(i => i.t === 'v'), Math.ceil(n * 0.35)), ...pick(nn, Math.ceil(n * 0.25))];
   return [...new Set(out.map(i => i.id))].slice(0, n);
 }
 
@@ -269,9 +385,15 @@ function renderRecord(v, sub = 'lesson') {
   cols.append(mid, right);
   // history
   v.append(h('h3', { class: 'sub' }, '지난 수업 노트'));
-  const hist = h('div', { class: 'histgrid' }); v.append(hist);
-  if (!App.lessons.length) hist.append(h('div', { class: 'muted' }, '아직 기록이 없어요.'));
-  for (const L of App.lessons.slice(0, 30)) hist.append(h('button', { class: 'histcard', onclick: () => showLesson(L) }, h('span', { class: 'muted sm' }, L.date + ' · ' + (L.unit || '')), h('b', { lang: 'ja' }, L.note?.title || '수업'), h('span', { class: 'muted sm' }, `단어 ${(L.vocabIds || []).length} · 문법 ${(L.grammarIds || []).length}`)));
+  const hist = h('div', { class: 'histgrid' }); const hpg = h('div'); v.append(hist, hpg);
+  let hp = 0;
+  const drawHist = () => {
+    hist.innerHTML = '';
+    if (!App.lessons.length) hist.append(h('div', { class: 'muted' }, '아직 기록이 없어요.'));
+    for (const L of App.lessons.slice(hp * 8, hp * 8 + 8)) hist.append(h('button', { class: 'histcard', onclick: () => showLesson(L) }, h('span', { class: 'muted sm' }, L.date + ' · ' + (L.unit || '')), h('b', { lang: 'ja' }, L.note?.title || '수업'), h('span', { class: 'muted sm' }, `단어 ${(L.vocabIds || []).length} · 문법 ${(L.grammarIds || []).length}`)));
+    hpg.innerHTML = ''; hpg.append(...[pager(App.lessons.length, 8, hp, p => { hp = p; drawHist(); scrollTop(hist); }, '개 수업')].filter(Boolean));
+  };
+  drawHist();
 
   let ctl = null;
   const setStatusBox = (title, text, extra) => { statusBox.innerHTML = ''; statusBox.append(h('div', { class: 'status' }, h('b', {}, title), text, extra || null)); };
@@ -557,14 +679,14 @@ function renderTest(v, sub) {
   const wrongN = App.wrong.length;
   v.append(pageHead('시험', '실제 JLPT 문제 유형으로 출제돼요'));
   const cols = h('div', { class: 'cols-test' }); v.append(cols);
-  const modes = [['unit', '단원 테스트', '수업 기록 기반 · 응용 문법 포함', 'c-blue', App.lessons[0]?.unit || '수업'], ['mock', `N${targetLevel()} 진단 모의고사`, '실전 구성 · 영역별 점수 · 40문항', 'c-red', '추천'], ['area', '영역 집중', '약한 영역만 골라 20문항', 'c-gray', '선택'], ['wrong', '오답 재시험', '틀린 문항 다시 · AI 변형 문제', 'c-amber', String(wrongN)]];
+  const modes = [['unit', '단원 테스트', '수업 기록 기반 · 응용 문법 포함', 'c-blue', App.lessons[0]?.unit || '수업'], ['mock', `N${targetLevel()} 진단 모의고사`, '실전 구성 · 영역별 점수 · 35문항', 'c-red', '추천'], ['area', '영역 집중', '약한 영역만 골라 20문항', 'c-gray', '선택'], ['wrong', '오답 재시험', '틀린 문항 다시 · AI 변형 문제', 'c-amber', String(wrongN)], ['focus', '약점 집중', '문법 탭에서 ★약점 표시한 문법만', 'c-red', '약점']];
   const side = h('section', {}, modes.map(([k, t, d, c, chip]) => h('button', { class: 'mode' + (k === sub ? ' on' : ''), onclick: () => startMode(k) }, h('b', {}, t, h('span', { class: 'chip ' + c }, chip)), h('p', {}, d))));
   const main = h('section', { class: 'card qcard' }); const info = h('section', { class: 'card' });
   cols.append(side, main, info);
   // info panel
   const bankAll = bankQuestions();
   const cnt = a => bankAll.filter(q => q.area === a).length;
-  info.append(h('h2', {}, '문제 은행'), ...Object.entries(AREA).map(([a, n]) => h('div', { class: 'kv' }, h('span', {}, n), h('b', {}, cnt(a) + '문항'))),
+  info.append(h('h2', {}, '문제 은행'), ...Object.entries(AREA_UI).map(([a, n]) => h('div', { class: 'kv' }, h('span', {}, n), h('b', {}, cnt(a) + '문항'))),
     h('div', { style: 'height:12px' }), App.sample ? h('button', { class: 'btn ghost full', onclick: e => fillBank(e.currentTarget) }, 'AI로 문제 은행 보충') : aiMissing());
   main.append(h('div', { class: 'empty' }, '왼쪽에서 시험 종류를 골라 주세요.', h('br'), h('span', { class: 'muted' }, '처음이라면 진단 모의고사부터 추천해요.')));
   async function fillBank(btn) {
@@ -578,6 +700,7 @@ function renderTest(v, sub) {
     if (k === 'unit') { main.append(h('div', { class: 'muted' }, '불러오는 중…')); return loadArchive().then(() => { main.innerHTML = ''; unitPicker(main); }); }
     if (k === 'mock') return mockIntro(main);
     if (k === 'area') return areaPicker(main);
+    if (k === 'focus') return focusMode(main);
     if (k === 'wrong') { main.append(h('div', { class: 'muted' }, '불러오는 중…')); return loadArchive().then(() => { main.innerHTML = ''; wrongMode(main); }); }
   }
   function unitPicker(el) {
@@ -592,13 +715,13 @@ function renderTest(v, sub) {
   function areaPicker(el) {
     el.append(h('h2', {}, '영역 집중'), h('p', { class: 'muted' }, '집중할 영역을 고르세요.'));
     const acc = areaAccuracy(14);
-    for (const [a, n] of Object.entries(AREA)) {
+    for (const [a, n] of Object.entries(AREA_UI)) {
       const [o, t] = acc[a];
       el.append(h('button', { class: 'pickrow', onclick: () => runArea(a) }, h('b', {}, n), h('span', { class: 'muted' }, t ? `최근 정답률 ${Math.round(o / t * 100)}%` : '기록 없음')));
     }
     function runArea(a) {
       let qs;
-      if (a === 'v') { const due = dueItems(40).filter(id => App.byId[id]?.t === 'v').slice(0, 4); const ids = balancedPick(learnVocab().filter(id => !due.includes(id)), 14 - due.length).concat(due).concat(shuffle(App.M.kanji.filter(k => k.l === targetLevel())).slice(0, 2).map(k => k.id)); qs = ids.map(id => ruleQ(id)).concat(shuffle(bankQuestions(q => q.area === 'v')).slice(0, 4)); }
+      if (a === 'v') { const due = dueItems(40).filter(id => App.byId[id]?.t === 'v').slice(0, 4); const ids = balancedPick(learnVocab().filter(id => !due.includes(id)), 14 - due.length).concat(due).concat(shuffle(App.M.kanji.filter(k => k.l === targetLevel())).slice(0, 2).map(k => k.id)); qs = mixPara(ids.map(id => ruleQ(id)), 3).concat(shuffle(bankQuestions(q => q.area === 'v')).slice(0, 4)); }
       else qs = shuffle(bankQuestions(q => q.area === a)).sort((x, y) => (x.seen || 0) - (y.seen || 0)).slice(0, 20);
       if (!qs.length) return offerGenerate(a === 'l' ? 'l' : 'mix', () => nav('test', 'area'));
       runQuiz(el, shuffle(qs), { onDone: () => nav('test', 'area') });
@@ -616,16 +739,14 @@ function renderTest(v, sub) {
   }
   function mockIntro(el) {
     const L = targetLevel();
-    const vq = () => shuffle(allVocab().filter(v => v.l === L && /[一-龯]/.test(v.w))).slice(0, 15).map((v, i) => ruleQ(v.id, ['read', 'read', 'write', 'mean', 'read'][i % 5]));
+    const vq = () => shuffle(allVocab().filter(v => v.l === L && /[一-龯]/.test(v.w) && status(v.id) !== 'm')).slice(0, 15).map((v, i) => ruleQ(v.id, ['read', 'read', 'write', 'mean', 'read'][i % 5]));
     const gb = bankQuestions(q => (q.area === 'g' || q.area === 'r'));
-    const lb = bankQuestions(q => q.area === 'l');
-    el.append(h('h2', {}, `N${L} 진단 모의고사`), h('p', { class: 'muted' }, '문자·어휘 15 · 문법·독해 15 · 청해 10 · 제한 시간 40분. 실전 모드라 정답은 마지막에 한꺼번에 보여줘요.'),
-      h('div', { class: 'kv' }, h('span', {}, '문법·독해 문제 은행'), h('b', {}, `${gb.length} / 15`)), h('div', { class: 'kv' }, h('span', {}, '청해 문제 은행'), h('b', {}, `${lb.length} / 10`)));
-    const need = gb.length < 15 || lb.length < 10;
+    el.append(h('h2', {}, `N${L} 진단 모의고사`), h('p', { class: 'muted' }, '문자·어휘 15 · 문법·독해 20 · 제한 시간 35분. 실전 모드라 정답은 마지막에 한꺼번에 보여줘요.'),
+      h('div', { class: 'kv' }, h('span', {}, '문법·독해 문제 은행'), h('b', {}, `${gb.length} / 20`)));
+    const need = gb.length < 20;
     const go = () => {
-      const g = shuffle(bankQuestions(q => q.area === 'g' || q.area === 'r')).sort((a, b) => (a.seen || 0) - (b.seen || 0)).slice(0, 15);
-      const l = shuffle(bankQuestions(q => q.area === 'l')).sort((a, b) => (a.seen || 0) - (b.seen || 0)).slice(0, 10);
-      runQuiz(el, vq().concat(g, l), { mode: 'exam', timerMin: 40, onDone: () => nav('test', 'mock'), onFinish: (res, qs, by) => { App.state.lastMock = { date: App.today, by }; saveState(); } });
+      const g = shuffle(bankQuestions(q => q.area === 'g' || q.area === 'r')).sort((a, b) => (a.seen || 0) - (b.seen || 0)).slice(0, 20);
+      runQuiz(el, vq().concat(g), { mode: 'exam', timerMin: 35, onDone: () => nav('test', 'mock'), onFinish: (res, qs, by) => { App.state.lastMock = { date: App.today, by }; saveState(); } });
     };
     if (need && App.sample) {
       el.append(h('div', { class: 'note' }, '모의고사용 문제가 부족해요. AI가 먼저 문제를 만들게요 (2~3분).'),
@@ -634,8 +755,8 @@ function renderTest(v, sub) {
           try {
             const ids = shuffle([...App.M.grammar.filter(g => g.l === L), ...allVocab().filter(v => v.l === L)]).slice(0, 18).map(i => i.id);
             const jobs = [];
-            if (gb.length < 15) jobs.push(generateQuestions({ ids, level: L, source: 'mock', title: '모의고사 문법·독해', counts: { '文法形式の判断(g)': 7, '文の組み立て(g)': 4, '読解 短文(r)': 3, '文章の文法(g)': 2 } }));
-            if (lb.length < 10) jobs.push(generateQuestions({ ids: ids.slice(0, 12), level: L, source: 'mock', title: '모의고사 청해', counts: { '聴解 課題理解(l)': 4, '聴解 ポイント理解(l)': 3, '聴解 発話表現(l)': 2, '聴解 即時応答(l)': 2 } }));
+            if (gb.length < 20) jobs.push(generateQuestions({ ids, level: L, source: 'mock', title: '모의고사 문법·독해', counts: { '文法形式の判断(g)': 9, '文の組み立て(g)': 5, '読解 短文(r)': 4, '文章の文法(g)': 2 } }));
+            if (false) jobs.push(generateQuestions({ ids: ids.slice(0, 12), level: L, source: 'mock', title: '모의고사 청해', counts: { '聴解 課題理解(l)': 4, '聴解 ポイント理解(l)': 3, '聴解 発話表現(l)': 2, '聴解 即時応答(l)': 2 } }));
             await Promise.all(jobs); el.innerHTML = ''; mockIntro(el);
           } catch (err) { toast(aiErrorText(err), 'err'); done(); }
         } }, '문제 만들고 시작'), h('button', { class: 'btn ghost', onclick: go }, '있는 문제로 바로 시작')));
@@ -675,7 +796,15 @@ function renderTalk(v, sub = 'drill') {
   const fromLabel = { lesson: '수업', memo: '모임', ai: 'AI', role: '롤플레이' };
   listCard.querySelector('h2').append(h('button', { class: 'btn ghost sm', title: '내 문장과 수업 예문의 오타를 AI로 찾아 고쳐요', onclick: () => typoCheck() }, '🔍 오타 검사'));
   listCard.append(h('p', { class: 'muted sm' }, '문장을 누르면 고치거나 지울 수 있어요.'));
-  for (const d of [...App.drill].filter(d => !d.del).reverse().slice(0, 80)) listCard.append(h('div', { class: 'drow click', onclick: () => editDrill(d, () => nav('talk', 'drill')) }, h('div', {}, h('div', {}, d.ko), h('small', { lang: 'ja', class: 'muted' }, d.jp)), h('div', { class: 'drside' }, drillDone(d) ? null : h('span', { class: 'chip c-gray' }, drillOk(d) ? `${drillOk(d)}/${DRILL_DONE}` + (fromLabel[d.from] ? ' · ' + fromLabel[d.from] : '') : fromLabel[d.from] || ''), drillMToggle(d, () => nav('talk', 'drill')))));
+  const dl = h('div'), dpg = h('div'); listCard.append(dl, dpg);
+  const dAll = [...App.drill].filter(d => !d.del).reverse();
+  let dp = 0;
+  const drawDl = () => {
+    dl.innerHTML = '';
+    for (const d of dAll.slice(dp * 10, dp * 10 + 10)) dl.append(h('div', { class: 'drow click', onclick: () => editDrill(d, () => nav('talk', 'drill')) }, h('div', {}, h('div', {}, d.ko), h('small', { lang: 'ja', class: 'muted' }, d.jp)), h('div', { class: 'drside' }, drillDone(d) ? null : h('span', { class: 'chip c-gray' }, drillOk(d) ? `${drillOk(d)}/${DRILL_DONE}` + (fromLabel[d.from] ? ' · ' + fromLabel[d.from] : '') : fromLabel[d.from] || ''), drillMToggle(d, () => nav('talk', 'drill')))));
+    dpg.innerHTML = ''; dpg.append(...[pager(dAll.length, 10, dp, p => { dp = p; drawDl(); scrollTop(listCard); }, '문장')].filter(Boolean));
+  };
+  drawDl();
   if (!App.drill.length) listCard.append(h('div', { class: 'muted' }, '수업을 기록하거나 모임 메모를 저장하면 문장이 쌓여요.'));
   right.append(listCard);
 }
@@ -907,7 +1036,7 @@ function renderRole(v) {
 }
 /* =================== STATS =================== */
 function renderStats(v) {
-  v.append(pageHead('내 실력', '레벨별 진행도와 약점, 전체 학습 항목을 한눈에 봐요', h('button', { class: 'btn ghost', onclick: () => nav('settings') }, '⚙ 설정')));
+  v.append(pageHead('분석', '레벨별 진행도와 약점, 전체 학습 항목을 한눈에 봐요', h('button', { class: 'btn ghost', onclick: () => nav('settings') }, '설정')));
   const lv = h('div', { class: 'lvcards' }); v.append(lv);
   const plans = {}; for (const e of exams()) plans[+e.level] = md(e.date).replace(/^/, e.date.slice(0, 4) !== App.today.slice(0, 4) ? e.date.slice(0, 4) + '년 ' : ''); [5, 4, 3, 2].forEach(l => plans[l] = plans[l] || (l === targetLevel() ? '목표' : '준비 중'));
   for (const L of [5, 4, 3, 2]) {
@@ -919,16 +1048,6 @@ function renderStats(v) {
   }
   const row = h('div', { class: 'grid2 r2' }); v.append(row);
   row.append(card('주간 정답률', '최근 4주 · 영역별', weeklyChart()));
-  // 청해
-  {
-    const from = addDays(App.today, -13), bySub = {}; let lo = 0, ln = 0;
-    for (const m of Object.values(App.logs)) for (const [d, arr] of Object.entries(m)) if (d >= from) for (const r of arr) if (r[0] === 'l') { ln++; lo += r[1]; const k = (r[3] || '기타').replace(/^聴解\s*/, ''); const a = bySub[k] = bySub[k] || [0, 0]; a[0] += r[1]; a[1]++; }
-    const lc = card('🎧 청해', '최근 2주', ln ? h('div', {}, h('div', { class: 'pct' }, Math.round(lo / ln * 100) + '%'), h('p', { class: 'muted sm' }, `${ln}문항 중 ${lo}개 정답`),
-      ...Object.entries(bySub).sort((a, b) => b[1][1] - a[1][1]).map(([k, [o, n]]) => h('div', { class: 'bar' }, h('div', { class: 'l' }, h('span', { lang: 'ja' }, k), h('b', {}, `${Math.round(o / n * 100)}% · ${n}문항`)), h('div', { class: 'tr' }, h('div', { style: `width:${o / n * 100}%` })))))
-      : h('div', { class: 'muted' }, '아직 청해 기록이 없어요.'),
-      h('div', { class: 'row end' }, h('button', { class: 'btn ghost sm', onclick: () => nav('test', 'area') }, '영역 집중에서 청해 풀기 →')));
-    const row2 = h('div', { class: 'grid2 r2' }, lc); v.append(row2);
-  }
   const weak = weakItems(6);
   row.append(card('자주 틀리는 항목', '최근 2주', weak.length ? h('ul', { class: 'weak' }, weak.map(([id, n], i) => { const it = App.byId[id]; return h('li', {}, h('span', { class: 'n' }, String(i + 1)), h('div', { class: 't' }, h('span', { lang: 'ja' }, itemLabel(it)), h('p', {}, (it.r && it.t === 'v' ? it.r + ' · ' : '') + it.m)), h('span', { class: 'cnt' }, n + '회')); })) : h('div', { class: 'muted' }, '아직 틀린 기록이 없어요.')));
   // settings
@@ -941,21 +1060,111 @@ function itemDetail(it, after) {
   const ex = it.t === 'v' ? App.EX.filter(e => e.j.includes(it.w)).slice(0, 4) : [];
   const m = modal(h('div', {},
     h('h2', { class: 'jp-serif', lang: 'ja' }, itemLabel(it)), h('p', { class: 'muted' }, [it.r, it.on && '음 ' + it.on, it.kun && '훈 ' + it.kun].filter(Boolean).join(' · ')),
-    h('div', { class: 'big' }, it.m), it.f ? h('div', { class: 'box' }, it.f) : null, it.ej ? h('div', { class: 'ex' }, jp(it.ej), h('small', {}, it.ek)) : null,
+    h('div', { class: 'big' }, it.m), it.t === 'v' ? relBox(it, () => m) : null, it.f ? h('div', { class: 'box' }, it.f) : null, it.ej ? h('div', { class: 'ex' }, jp(it.ej), h('small', {}, it.ek)) : null,
     it.n ? h('p', { class: 'muted' }, it.n) : null, ...ex.map(e => h('div', { class: 'ex' }, jp(e.j), h('small', {}, e.k))),
     h('div', { class: 'kv' }, h('span', {}, '정답 / 오답'), h('b', {}, `${p.r || 0} / ${p.w || 0}`)), h('div', { class: 'kv' }, h('span', {}, '연속 정답일'), h('b', {}, String(p.c || 0))),
-    h('div', { class: 'stbox' }, h('div', { class: 'stlab' }, '상태 직접 바꾸기'), h('div', { class: 'strow' }, sel, h('button', { class: 'btn sm', onclick: () => { const q = ensureP(it.id); q.s = sel.value; if (sel.value === 'n') { q.cs = 0; q.ms = 0; } q.nx = App.today; markDirty('prog:' + chunkOf(it.id)); flushSaves(); m.close(); after && after(); } }, '저장'),
+    h('div', { class: 'stbox' }, h('div', { class: 'stlab' }, '상태 직접 바꾸기'), h('div', { class: 'strow' }, sel, h('button', { class: 'btn sm', onclick: () => { const q = ensureP(it.id); q.s = sel.value; if (sel.value === 'n') { q.cs = 0; q.ms = 0; delete q.add; } else q.add = App.today; q.nx = App.today; markDirty('prog:' + chunkOf(it.id)); flushSaves(); m.close(); after && after(); } }, '저장'),
       h('button', { class: 'btn ghost sm', onclick: () => TTS.speak([{ s: 'N', t: it.t === 'v' ? it.w : it.t === 'k' ? it.c : (it.ej || '') }]) }, '🔈 듣기')))));
+}
+/* ---------- 시험 → 약점 집중: 약점 노트 보기·고치기 + 약점 문제 ---------- */
+function focusMode(el) {
+  el.innerHTML = '';
+  const f = App.focus || { items: [], groups: [], weak: [] };
+  const ids = focusIds(), star = new Set(f.star || []);
+  const all = bankQuestions((q, b) => q.area === 'g' && (b.source === 'focus' || q.focus || (q.items || []).some(id => ids.includes(id))));
+  const unseen = all.filter(q => !q.seen).length, wrongN = all.filter(q => q.seen && (q.ok || 0) < q.seen).length;
+  const start = n => { const qs = focusQuestions(n); if (!qs.length) return toast('약점 문제가 아직 없어요. 아래에서 만들어 주세요.'); runQuiz(el, qs, { onDone: () => nav('test', 'focus') }); };
+  el.append(h('h2', {}, '약점 집중', h('span', {}, f.at ? `마지막 변경 ${md(f.at)}` : '')),
+    h('p', { class: 'muted sm' }, '공부 → 문법에서 ☆약점을 누르면 여기와 오늘 세트 "약점 문법"에 나오고, 다음 날 아침 자동 문제에 약점 문제가 따로 만들어져요.'),
+    (f.weak || []).length ? h('div', { class: 'chips', style: 'margin-bottom:10px' }, f.weak.map(w => h('span', { class: 'chip c-red' }, w))) : null,
+    h('div', { class: 'fstat' }, ...[['약점 문제', all.length + '개'], ['안 푼 문제', unseen + '개'], ['틀린 적 있음', wrongN + '개']].map(([a, b]) => h('div', {}, h('small', {}, a), h('b', {}, b)))),
+    h('div', { class: 'row gap' }, h('button', { class: 'btn', onclick: () => start(15) }, '약점 문제 15개 풀기'), wrongN ? h('button', { class: 'btn ghost', onclick: () => { const qs = shuffle(all.filter(q => q.seen && (q.ok || 0) < q.seen)).slice(0, 15); runQuiz(el, qs, { onDone: () => nav('test', 'focus') }); } }, '틀린 것만 다시') : null),
+    h('h3', { class: 'mini' }, `약점 문법 ${ids.length}개`, h('small', { class: 'muted' }, ' · 눌러서 빼기'), h('button', { class: 'linkbtn sm', style: 'margin-left:8px', onclick: () => { studyPrefs.grammar = Object.assign({}, studyPrefs.grammar || {}, { st: 'weak', q: '' }); savePrefs(); nav('study', 'grammar'); } }, '문법 탭에서 고르기 →')),
+    h('div', { class: 'fgram' }, ids.map(id => { const g = App.byId[id]; return h('button', { class: 'fg' + (star.has(id) ? ' star' : ''), title: g.m + ' (누르면 약점 목록에서 빼요)', onclick: () => { setWeak(id, false); toast(`${g.p} 약점을 해제했어요.`); focusMode(el); } }, star.has(id) ? '★ ' : '', h('span', { lang: 'ja' }, g.p), h('small', {}, g.m)); })),
+    (f.groups || []).length ? h('div', { class: 'fpairs' }, h('h3', { class: 'mini' }, '헷갈리는 짝 (서로 오답 보기로 섞어 나와요)'), h('div', { class: 'chips' }, f.groups.map(g => h('span', { class: 'chip c-gray', lang: 'ja' }, g.join(' · '))))) : null,
+    App.sample ? h('div', { class: 'row end' }, h('button', { class: 'btn ghost sm', onclick: async e => { const done = busy(e.currentTarget, '약점 문제 만드는 중… (1~2분)'); try { const b = await generateQuestions({ ids: shuffle(ids).slice(0, 12), level: targetLevel(), source: 'focus', title: '약점 문제 (AI)', counts: { '文法形式の判断(g)': 8, '文の組み立て(g)': 2 } }); b.qs.forEach(q => q.focus = 1); b._dirty = true; scheduleBankSave(); toast(`약점 문제 ${b.qs.length}개를 만들었어요.`); focusMode(el); } catch (err) { toast(aiErrorText(err), 'err'); done(); } } }, 'AI로 약점 문제 10개 더 만들기')) : null);
+}
+function noteBox(el) {
+  const ta = h('textarea', { rows: 6, placeholder: '예) ★ だけ・しか・ばかり 구별이 약함\n一週間（　）三回 → に\n駅がどこにある（　）教えてください → か …' });
+  const go = mode => async e => {
+    const text = ta.value.trim(); if (text.length < 10) return toast('노트 내용을 붙여 넣어 주세요.');
+    if (!App.sample) return toast('AI 연결이 필요해요. 설정 → AI 연결을 확인해 주세요.', 'err');
+    const done = busy(e.currentTarget, '노트 정리하는 중…');
+    try { const r = await applyFocusNote(text, mode); toast(`약점 문법 ${r.n}개${r.q ? ` · 연습 문제 ${r.q}개` : ''}를 반영했어요.`); focusMode(el); }
+    catch (err) { toast(aiErrorText(err), 'err'); done(); }
+  };
+  return h('div', { class: 'fnote' }, ta, h('div', { class: 'row end gap' },
+    h('button', { class: 'btn ghost sm', onclick: go('add') }, '지금 노트에 더하기'),
+    h('button', { class: 'btn sm', onclick: go('replace') }, '이 노트로 바꾸기')));
+}
+/* 붙여 넣은 약점 노트 → AI 정리 → 문법 찾기(없으면 내 문법으로 추가) → 약점 목록·연습 문제 반영 */
+async function applyFocusNote(text, mode = 'add') {
+  const r = await aiJSON(`학습자가 정리한 일본어 약점 노트입니다. 이 노트에서 다음을 뽑아 JSON으로만 답하세요.
+{"title":"노트 제목(짧게)","weak":["약한 유형(한국어, 최대 6개)"],"grammar":[{"p":"문형(예: だけ, しか〜ない, 間に)","m":"한국어 뜻","level":"N5|N4|N3","star":true}],"groups":[["헷갈리는 문형1","문형2"]],"questions":[{"prompt":"빈칸은 （　）","choices":["","","",""],"ans":0,"expl":"한국어 해설","ko":"정답을 넣은 문장의 한국어 뜻"}]}
+규칙: grammar는 노트에 나온 문법 전부(★ 표시가 있으면 star:true). questions는 노트에 있는 연습 문제를 그대로 옮기고 정답(ans는 0부터)을 정확히 매기세요. 노트에 문제가 없으면 빈 배열.
+노트:
+${text.slice(0, 12000)}`, { modelTier: 'default', async: true, kind: 'focus' });
+  const norm = s => String(s || '').replace(/[〜～~（）()\s・／/]|\[.*?\]/g, '').replace(/[+＋].*$/, '');
+  const gl = allGrammar();
+  const found = [], stars = [];
+  for (const g of Array.isArray(r?.grammar) ? r.grammar : []) {
+    const key = norm(g.p); if (!key) continue;
+    let hit = gl.find(x => norm(x.p) === key) || gl.find(x => norm(x.p).startsWith(key) && Math.abs(norm(x.p).length - key.length) <= 2);
+    const id = hit ? hit.id : addCustomGrammar({ p: '〜' + String(g.p).replace(/^[〜～]/, ''), m: g.m, level: g.level });
+    if (!found.includes(id)) found.push(id);
+    if (g.star) stars.push(id);
+  }
+  if (App.custom._dirty) { delete App.custom._dirty; saveCustom().catch(() => {}); }
+  const f = mode === 'replace' || !App.focus ? { v: 1, items: [], star: [], groups: [], weak: [] } : App.focus;
+  f.title = String(r?.title || f.title || '내 약점 노트').slice(0, 40);
+  f.items = [...new Set([...(mode === 'replace' ? [] : f.items || []), ...found])];
+  f.star = [...new Set([...(mode === 'replace' ? [] : f.star || []), ...stars])];
+  const groups = (Array.isArray(r?.groups) ? r.groups : []).filter(g => Array.isArray(g) && g.length >= 2).map(g => g.map(x => String(x).slice(0, 20)).slice(0, 5));
+  f.groups = mode === 'replace' ? groups : [...(f.groups || []), ...groups].slice(-20);
+  const weak = (Array.isArray(r?.weak) ? r.weak : []).map(x => String(x).slice(0, 20));
+  f.weak = mode === 'replace' ? weak.slice(0, 6) : [...new Set([...(f.weak || []), ...weak])].slice(0, 8);
+  App.focus = f; await saveFocus();
+  // 노트 속 연습 문제 → 약점 문제 은행
+  const qs = validateQs((r?.questions || []).map(q => ({ ...q, area: 'g', sub: '文法形式の判断', items: found.slice(0, 2) })), null).map(q => Object.assign(q, { focus: 1, items: found.filter(id => String(q.prompt).includes(norm(App.byId[id]?.p).slice(0, 2))).slice(0, 2) }));
+  if (qs.length) {
+    const bank = { id: uid('b'), created: App.today, source: 'focus', title: '약점 노트 문제 · ' + f.title, level: targetLevel(), qs };
+    App.banks.push(bank); await writeDoc('qbank/' + bank.id, bank); App.base.banks[bank.id] = clone(bank);
+  }
+  App.dayDoc = null; // 오늘 세트의 약점 문법도 새 노트로
+  return { n: found.length, q: qs.length };
+}
+/* 단어 상세: 비슷한 말·반대말 (누르면 그 단어로) */
+function relBox(it, getModal) {
+  const box = h('div', { class: 'rel' });
+  const chip = x => h(x.id ? 'button' : 'span', { class: 'wchip', onclick: x.id ? () => { getModal()?.close(); itemDetail(App.byId[x.id]); } : null }, h('b', { lang: 'ja' }, x.w), x.r && x.r !== x.w ? h('small', { lang: 'ja' }, x.r) : null, h('span', {}, x.m || ''));
+  const draw = (note) => {
+    box.innerHTML = '';
+    const r = relatedOf(it.id);
+    if (r.syn.length) box.append(h('div', { class: 'rl syn' }, h('span', { class: 'rt' }, '비슷한 말'), h('div', { class: 'chips2' }, r.syn.map(chip))));
+    if (r.ant.length) box.append(h('div', { class: 'rl ant' }, h('span', { class: 'rt' }, '반대말'), h('div', { class: 'chips2' }, r.ant.map(chip))));
+    if (note) box.append(h('div', { class: 'note' }, note));
+    box.hidden = !box.childElementCount;
+  };
+  draw();
+  loadRelAI().then(async ai => {
+    draw();
+    const r = relatedOf(it.id);
+    if (r.syn.length || r.ant.length || ai[canon(it.id)] || !App.sample) return;
+    draw('비슷한 말·반대말을 AI가 찾는 중…');
+    try { await fetchRelAI(it); const r2 = relatedOf(it.id); draw(r2.syn.length || r2.ant.length ? '' : '비슷한 말·반대말로 쓸 만한 단어가 없어요.'); }
+    catch { box.hidden = true; }
+  });
+  return box;
 }
 function weeklyChart() {
   const W = weeklyAccuracy(4);
-  const colors = { v: '#2F4A3A', g: '#3D6A8A', r: '#B9852F', l: '#C4553C' };
+  const colors = { v: '#5B7DB8', g: '#8A93A3', r: '#A9B8D2', l: '#C2554A' };
   const any = W.some(w => Object.values(w.acc).some(a => a[1]));
   if (!any) return h('div', { class: 'empty sm' }, '문제를 풀면 주별 정답률 그래프가 그려져요.');
   const x = i => 80 + i * 180, y = p => 185 - p * 1.65;
   let svg = `<svg viewBox="0 0 720 225" width="100%" role="img" aria-label="주간 정답률"><g stroke="var(--line)">${[100, 70, 40, 10].map(p => `<line x1="40" x2="690" y1="${y(p)}" y2="${y(p)}"/>`).join('')}</g><g font-size="11" fill="var(--muted)">${[100, 70, 40, 10].map(p => `<text x="8" y="${y(p) + 4}">${p}</text>`).join('')}${W.map((w, i) => `<text x="${x(i) - 14}" y="214">${w.label}</text>`).join('')}</g>`;
   const usedY = [];
-  for (const a of ['v', 'g', 'r', 'l']) {
+  for (const a of ['v', 'g', 'r']) {
     const pts = W.map((w, i) => w.acc[a][1] ? [x(i), y(w.acc[a][0] / w.acc[a][1] * 100)] : null).filter(Boolean);
     if (!pts.length) continue;
     svg += `<polyline fill="none" stroke="${colors[a]}" stroke-width="3" points="${pts.map(p => p.join(',')).join(' ')}"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${colors[a]}"><title>${AREA[a]}</title></circle>`).join('');

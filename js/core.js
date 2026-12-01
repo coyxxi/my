@@ -5,6 +5,8 @@ for (const P of [Element.prototype, DocumentFragment.prototype]) for (const fn o
   const orig = P[fn]; P[fn] = function (...a) { return orig.apply(this, a.filter(x => x != null && x !== false)); };
 }
 const $ = (s, r = document) => r.querySelector(s);
+// 받침에 따라 이/가, 을/를, 은/는 붙이기
+const josa = (w, a, b) => { const c = String(w).trim().slice(-1).charCodeAt(0); const has = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 > 0 : /[0-9lmnr]$/i.test(w); return w + (has ? a : b); };
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const h = (tag, attrs = {}, ...kids) => {
@@ -30,6 +32,7 @@ const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36)
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const AREA = { v: '문자·어휘', g: '문법', r: '독해', l: '청해' };
+const AREA_UI = { v: '문자·어휘', g: '문법', r: '독해' }; // 화면에 보이는 영역 (청해는 뺐어요. 예전 기록은 그대로 남아요)
 const STATUS = { n: '미학습', l: '학습 중', m: '익힘' };
 const STATUS_CLS = { n: 'c-gray', a: 'c-amber', l: 'c-amber', m: 'c-green' };
 const INTERVALS = [1, 2, 4, 7, 15, 30];
@@ -62,17 +65,39 @@ async function loadMaster() {
     fetch('data/master.json').then(r => r.json()),
     fetch('data/examples.json').then(r => r.json()).catch(() => []),
     fetch('data/groups.json').then(r => r.json()).catch(() => ({ kanji: [], grammar: [] })),
-  ]).then(([m, ex, gr]) => { App.G = gr; return [m, ex]; });
+    fetch('data/related.json').then(r => r.json()).catch(() => ({ ant: [], syn: [] })),
+  ]).then(([m, ex, gr, rel]) => { App.G = gr; App.RELDATA = rel; return [m, ex]; });
   App.M = m; App.EX = ex;
   for (const v of m.vocab) { v.t = 'v'; App.byId[v.id] = v; }
   for (const k of m.kanji) { k.t = 'k'; App.byId[k.id] = k; }
   for (const g of m.grammar) { g.t = 'g'; App.byId[g.id] = g; }
 }
+/* 수업·메모에서 들어온 단어 중 칸이 뒤섞인 것 고치기 (예: 표기 칸에 한국어 '생활') */
+const HANGUL_RE = /[가-힣]/, JP_RE = /[ぁ-んァ-ヶ一-龯々]/, KANA_RE = /^[ぁ-んァ-ヶー・〜～\s]+$/;
+function fixVocabEntry(v) {
+  const before = JSON.stringify([v.w, v.r, v.m, v.bad]);
+  v.w = String(v.w || '').trim(); v.r = String(v.r || '').trim(); v.m = String(v.m || '').trim();
+  if (HANGUL_RE.test(v.w) && JP_RE.test(v.m) && !HANGUL_RE.test(v.m)) [v.w, v.m] = [v.m, v.w]; // 표기 ↔ 뜻 뒤바뀜
+  if (HANGUL_RE.test(v.r)) { if (!HANGUL_RE.test(v.m)) v.m = v.r; v.r = KANA_RE.test(v.w) ? v.w : ''; } // 읽기 칸에 한국어
+  if (HANGUL_RE.test(v.w)) { // 표기 칸에 한국어: 읽기나 뜻으로 기본 단어를 찾아요
+    const ko = v.w; if (!HANGUL_RE.test(v.m)) v.m = ko;
+    const tok = s => String(s || '').split(/[,·;/]/).map(x => x.replace(/\(.*?\)/g, '').trim()).filter(Boolean);
+    let hit = null;
+    if (KANA_RE.test(v.r)) { const c = App.M.vocab.filter(x => x.r === v.r); hit = c.find(x => meanOverlap(x.m, v.m)) || (c.length === 1 ? c[0] : null); }
+    if (!hit) { const c = App.M.vocab.filter(x => tok(x.m).includes(ko) || tok(x.m).includes(tok(v.m)[0])); if (c.length === 1) hit = c[0]; }
+    if (hit) { v.w = hit.w; v.r = hit.r; } else if (KANA_RE.test(v.r)) v.w = v.r;
+  }
+  if (/[一-龯]/.test(v.r) && KANA_RE.test(v.w)) [v.w, v.r] = [v.r, v.w]; // 표기 ↔ 읽기 뒤바뀜
+  if (!JP_RE.test(v.w) || !v.m) v.bad = 1; else delete v.bad; // 그래도 일본어가 없으면 문제·목록에서 빼요 (기록은 남김)
+  return JSON.stringify([v.w, v.r, v.m, v.bad]) !== before;
+}
 function registerCustom() {
+  App.customFixed = 0;
+  for (const v of App.custom.vocab) { if (fixVocabEntry(v)) App.customFixed++; }
   for (const v of App.custom.vocab) { v.t = 'v'; App.byId[v.id] = v; }
   for (const g of App.custom.grammar) { g.t = 'g'; App.byId[g.id] = g; }
 }
-const allVocab = () => App.M.vocab.concat(App.custom.vocab).filter(v => !App.alias[v.id]);
+const allVocab = () => App.M.vocab.concat(App.custom.vocab).filter(v => !App.alias[v.id] && !v.bad);
 const allGrammar = () => App.M.grammar.concat(App.custom.grammar).filter(g => !App.alias[g.id]);
 
 /* ---------- 중복 정리: 같은 단어가 두 번 있으면 하나로 합쳐요 (기록은 합쳐서 남겨요) ---------- */
@@ -123,6 +148,15 @@ function buildAliases() {
   }
   touched.forEach(ck => markDirty('prog:' + ck));
   return touched.size;
+}
+/* 고친 단어를 서버의 사용자 단어 목록에도 저장해요 (그다음 중복 정리에서 기본 단어와 합쳐져요) */
+async function repairCustomItems() {
+  if (!App.db || !App.customFixed) return 0;
+  await flushSaves();
+  let n = 0;
+  const m = await mergeWrite('custom/items', cur => { if (!cur) return null; n = 0; for (const v of cur.vocab || []) if (fixVocabEntry(v)) n++; return n ? cur : null; }).catch(() => null);
+  if (m) { App.custom = { vocab: m.vocab || [], grammar: m.grammar || [], alias: m.alias || {} }; registerCustom(); buildAliases(); }
+  return n;
 }
 /* 서버의 사용자 단어 목록에서도 중복을 빼요 (기록이 저장된 뒤에, 참조는 alias로 계속 연결) */
 async function cleanupCustomDups() {
@@ -298,10 +332,10 @@ function setStatus(id, s) {
 }
 /* 익힘 규칙
    - 서로 다른 시험(2시간 이상 떨어진 시험)에서 3번 연속 맞히면 익힘 (아침·점심·저녁 세 번이면 그날 익힘)
-   - 익힘 뒤에는 3일 → 7일 → 15일 → 30일 뒤에 확인 문제가 나오고, 틀리면 다시 "학습 중"
+   - 익힘이 된 항목은 더 이상 문제로 나오지 않아요 (잊었으면 단어장에서 미학습·학습 중으로 바꾸면 다시 나와요)
    - 같은 시험 안에서 다시 맞힌 건 세지 않아요 */
-const SESSION_GAP = 2 * 3600e3;
-const M_INTERVALS = [3, 7, 15, 30];
+const SESSION_GAP = 2 * 3600e3; const L_INTERVALS = [1, 2, 4];
+const M_INTERVALS = [7, 30, 90]; // 익힘 뒤 확인 문제: 1주 → 1달 → 3달
 function recordAnswer(ids, ok, area, qref, sub) {
   const t = App.today, now = Date.now();
   ids = [...new Set((ids || []).map(canon))];
@@ -316,16 +350,23 @@ function recordAnswer(ids, ok, area, qref, sub) {
       if (p.s === 'm') {
         // 확인 문제를 맞히면 다음 확인까지 간격을 늘려요
         if (newSession && (!p.nx || p.nx <= t)) { p.ms = Math.min((p.ms || 0) + 1, M_INTERVALS.length - 1); p.nx = addDays(t, M_INTERVALS[p.ms]); }
-      } else if ((p.cs || 0) >= 3) {
+      } else if (ids.length <= 2 || (p.cs || 0) >= 3) {
+        // 한 번 맞히면 바로 익힘 (여러 항목이 섞인 긴 문제는 예전처럼 3번). 1주 뒤 확인 문제에서 틀리면 학습 중으로 돌아가요
         p.s = 'm'; p.ms = 0; p.md = t; p.nx = addDays(t, M_INTERVALS[0]);
+        (App.newlyMastered = App.newlyMastered || []).push(id);
       } else {
-        p.s = 'l'; p.nx = addDays(t, 1);
+        // 학습 중: 맞힐수록 간격을 늘려요 (1일 → 2일 → 4일). 같은 시간대에 또 맞힌 건 간격을 줄이지 않아요
+        p.s = 'l';
+        if (newSession) p.nx = addDays(t, L_INTERVALS[Math.min(Math.max((p.cs || 1) - 1, 0), L_INTERVALS.length - 1)]);
+        else if (!p.nx || p.nx <= t) p.nx = addDays(t, 1);
       }
     } else {
+      if (p.s === 'm') (App.droppedMastered = App.droppedMastered || []).push(id);
       p.w = (p.w || 0) + 1; p.c = 0; p.cs = 0; p.ms = 0; p.ls = now; p.s = 'l'; p.nx = addDays(t, 1); p.lw = t;
     }
     p.h = ((p.h || '') + (ok ? 'o' : 'x')).slice(-6);
     p.qa = now; // 마지막으로 문제에 나온 때 (골고루 내기용)
+    delete p.add; // '복습에 추가'한 단어는 한 번 나오면 일반 복습으로
     markDirty('prog:' + chunkOf(id));
   }
   const mon = t.slice(0, 7);
@@ -346,7 +387,7 @@ function learnVocab() { return allVocab().filter(v => ['a', 'l'].includes(status
 function setStatus(id, to) {
   if (to === 'm') return setMastered(id, true);
   const p = ensureP(id);
-  if (to === 'l') { if (p.s === 'm') { p.cs = 0; p.ms = 0; } p.s = 'l'; p.nx = App.today; }
+  if (to === 'l') { if (p.s === 'm') { p.cs = 0; p.ms = 0; } p.s = 'l'; p.nx = App.today; p.add = App.today; }
   else { p.s = 'n'; p.cs = 0; p.ms = 0; delete p.nx; }
   markDirty('prog:' + chunkOf(canon(id)));
 }
@@ -360,9 +401,9 @@ function setMastered(id, on) {
 /* ---------- stats ---------- */
 function levelStats(level) {
   const items = [...allVocab(), ...App.M.kanji, ...allGrammar()].filter(i => i.l === level);
-  const c = { n: 0, a: 0, l: 0, m: 0 };
-  for (const i of items) c[status(i.id)]++;
-  return { total: items.length, ...c };
+  const c = { n: 0, a: 0, l: 0, m: 0 }, by = { v: { n: 0, l: 0, m: 0 }, k: { n: 0, l: 0, m: 0 }, g: { n: 0, l: 0, m: 0 } };
+  for (const i of items) { const st = status(i.id); c[st]++; const b = by[i.t]; if (b) b[st === 'a' ? 'l' : st]++; }
+  return { total: items.length, ...c, by };
 }
 function areaAccuracy(days = 14) {
   const from = addDays(App.today, -days + 1);
@@ -388,13 +429,13 @@ function weeklyAccuracy(weeks = 6) {
 }
 function dueCount() {
   const t = App.today; let n = 0;
-  for (const chunk of Object.values(App.prog)) for (const [id, p] of Object.entries(chunk)) if (p.nx && p.nx <= t && p.s !== 'n' && App.byId[id] && !App.alias[id]) n++;
+  for (const chunk of Object.values(App.prog)) for (const [id, p] of Object.entries(chunk)) if (p.nx && p.nx <= t && p.s !== 'n' && p.s !== 'm' && App.byId[id] && !App.alias[id]) n++;
   return n;
 }
 function dueItems(limit = 12) {
   const t = App.today, out = [];
   for (const chunk of Object.values(App.prog)) for (const [id, p] of Object.entries(chunk)) {
-    if (p.nx && p.nx <= t && p.s !== 'n' && App.byId[id] && !App.alias[id]) out.push(id);
+    if (p.nx && p.nx <= t && p.s !== 'n' && p.s !== 'm' && App.byId[id] && !App.alias[id]) out.push(id);
   }
   out.sort((a, b) => (P(a).nx || '').localeCompare(P(b).nx || ''));
   return out.slice(0, limit);
@@ -439,7 +480,7 @@ function aiErrorText(e) {
   if (c === 'invalid_json') return 'AI 응답을 읽지 못했어요. 다시 시도해 주세요. (설정 → AI 연결 테스트에서 원문을 볼 수 있어요)';
   if (c === 'truncated') return 'AI 답이 너무 길어 중간에 잘렸어요. 문항 수를 줄여 다시 시도해 주세요.';
   if (c === 'empty') return 'AI가 쓸 수 있는 문제를 만들지 못했어요. 다시 시도해 주세요.';
-  if (c === 'billing') return 'AI 음성은 Gemini 결제(선불 충전)가 필요해요. AI Studio → 설정 → Billing에서 충전하면 바로 쓸 수 있어요. 그동안은 기본 음성으로 들려줘요.';
+  if (c === 'billing') return 'Gemini 선불 잔액이 0원이에요. AI Studio → 결제에서 크레딧을 충전하면 바로 다시 돼요. (충전 후 반영까지 10분쯤 걸릴 수 있어요)';
   if (c === 'cancelled') return '취소했어요.';
   if (c === 'images_unavailable' || c === 'image_rejected') return '이 사진은 AI에 보낼 수 없어요. 다른 사진으로 해 주세요.';
   return 'AI 요청에 실패했어요 (' + (c || 'error') + ').';
@@ -452,9 +493,132 @@ async function aiJSON(prompt, opts = {}) {
   if (!App.sample) throw { code: 'not_granted' };
   return App.sample.json(prompt, opts);
 }
-function learnedContext(level = 5, max = 60) {
-  const gs = allGrammar().filter(g => ['a', 'l', 'm'].includes(status(g.id)));
-  return gs.slice(-max).map(g => g.p).join(' / ');
+function learnedContext(level = 5, max = 80) {
+  // 최근 공부한 문법을 앞에 두어서, 목록이 길어도 빠지지 않게
+  const recent = recentGrammar(30);
+  const rest = allGrammar().filter(g => ['a', 'l', 'm'].includes(status(g.id)) && !recent.includes(g.id)).map(g => g.id);
+  return [...recent, ...rest].slice(0, max).map(id => App.byId[id]?.p).filter(Boolean).join(' / ');
+}
+/* 최근 공부한 문법: 문제로 풀었거나(문법 문제·비교 묶음·카드) 직접 표시한 문법, 최근 것부터 */
+function recentGrammar(days = 14) {
+  const from = Date.now() - days * 864e5, fromDay = addDays(App.today, -days), sc = {};
+  for (const g of allGrammar()) {
+    const p = P(g.id); if (!p) continue;
+    let t = 0;
+    if (p.qa && p.qa >= from) t = p.qa;
+    if (p.md && p.md >= fromDay) t = Math.max(t, new Date(p.md + 'T12:00:00').getTime());
+    if (p.add && p.add >= fromDay) t = Math.max(t, new Date(p.add + 'T12:00:00').getTime());
+    if (p.sv && p.sv >= fromDay) t = Math.max(t, new Date(p.sv + 'T12:00:00').getTime());
+    if (t) sc[g.id] = t;
+  }
+  for (const [gid, e] of Object.entries(App.gs?.g || {})) {
+    if (!e?.last || e.last < fromDay) continue;
+    const gg = (App.G?.grammar || []).find(x => x.id === gid);
+    for (const id of gg?.ids || []) sc[id] = Math.max(sc[id] || 0, new Date(e.last + 'T12:00:00').getTime());
+  }
+  return Object.entries(sc).filter(([id]) => App.byId[id]).sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+/* ---------- 일괄 '학습 중'으로 (미학습만 바꾸고 익힘·학습 중은 그대로) ---------- */
+function bulkLearn(ids) {
+  let n = 0;
+  for (const id of ids) {
+    const p = ensureP(id);
+    if ((p.s || 'n') !== 'n') continue;
+    p.s = 'l'; n++; // 복습 날짜는 안 잡아요 → 오늘 세트의 '새 단어'로 조금씩 나와요
+    markDirty('prog:' + chunkOf(canon(id)));
+  }
+  if (n) flushSaves();
+  return n;
+}
+/* 처음 한 번: N5·N4 단어를 학습 중으로 (요청하신 일괄 변경) */
+function migrateN45() {
+  if (App.state.bulk45) return 0;
+  const n = bulkLearn(allVocab().filter(v => v.l === 5 || v.l === 4).map(v => v.id));
+  App.state.bulk45 = App.today; saveState(); flushSaves();
+  if (n) toast(`N5·N4 단어 ${n}개를 학습 중으로 바꿨어요.`);
+  return n;
+}
+/* ---------- 약점 노트 (state/focus) ----------
+   내가 약한 문법 목록 + 헷갈리는 짝 → 오늘 세트 '약점 문법', 시험 탭 '약점 집중', AI 새 문제에 반영 */
+App.focus = null;
+async function loadFocus() {
+  if (!App.db) return null;
+  try {
+    const s = await App.db.doc('state/focus').get();
+    if (s?.exists) {
+      App.focus = clone(s.data());
+      // 기본 약점 목록이 새로 늘었으면(버전 업) 내 목록에 더해요 — 내가 해제한 건 다시 넣지 않아요
+      try {
+        const d = await fetch('data/focus.json').then(r => r.json());
+        if ((App.focus.v || 1) < (d.v || 1)) {
+          const off = new Set(App.focus.off || []);
+          App.focus.items = [...new Set([...(App.focus.items || []), ...(d.items || []).filter(id => !off.has(id))])];
+          App.focus.groups = App.focus.groups?.length ? App.focus.groups : d.groups;
+          App.focus.v = d.v; saveFocus();
+        }
+      } catch { }
+      return App.focus;
+    }
+  } catch { }
+  // 처음: 기본 약점 노트(N5~N4 핵심 문법)로 시작
+  try { const d = await fetch('data/focus.json').then(r => r.json()); App.focus = d; writeDoc('state/focus', d).catch(() => {}); } catch { App.focus = null; }
+  return App.focus;
+}
+function saveFocus() { if (!App.focus) return; App.focus.at = App.today; return writeDoc('state/focus', clone(App.focus)).catch(() => {}); }
+const focusIds = () => (App.focus?.items || []).filter(id => App.byId[id]);
+const isWeak = id => (App.focus?.items || []).includes(id);
+function setWeak(id, on) {
+  App.focus = App.focus || { v: 1, title: '내 약점 문법', items: [], star: [], groups: [], weak: [] };
+  const f = App.focus;
+  f.items = on ? [...new Set([...(f.items || []), id])] : (f.items || []).filter(x => x !== id);
+  f.off = on ? (f.off || []).filter(x => x !== id) : [...new Set([...(f.off || []), id])]; // 직접 해제한 건 기본 목록이 늘어도 다시 안 넣어요
+  f.star = (f.star || []).filter(x => x !== id).concat(on ? [id] : []);
+  f.marked = Object.assign({}, f.marked || {}, { [id]: on ? App.today : undefined }); // 언제 약점으로 표시했는지 (다음 날 아침 문제용)
+  if (!on) delete f.marked[id];
+  saveFocus(); App.dayDoc = null;
+}
+function focusGuide() {
+  const ids = focusIds(); if (!ids.length) return '';
+  const star = new Set(App.focus.star || []);
+  const list = [...ids.filter(id => star.has(id)), ...ids.filter(id => !star.has(id))].slice(0, 24).map(id => App.byId[id].p);
+  return `학습자의 약점 문법(문법 문제에 우선 출제하고, 헷갈리는 짝은 서로 오답 보기로 섞어 주세요): ${list.join(' / ')}` + ((App.focus.groups || []).length ? `\n헷갈리는 짝: ${App.focus.groups.map(g => g.join('·')).join(' / ')}` : '');
+}
+/* 기본 약점 문제 60개(data/focus-qs.json)를 문제 은행에 한 번만 넣어요 */
+async function ensureFocusBank() {
+  if (!App.db || App.banks.some(b => b.id === 'focus-n5')) return;
+  try {
+    const d = await fetch('data/focus-qs.json').then(r => r.json());
+    const bank = { id: 'focus-n5', created: App.today, source: 'focus', title: d.title || '약점 노트', level: 5, qs: d.qs || [] };
+    const cur = await App.db.doc('qbank/focus-n5').get().catch(() => null);
+    if (cur?.exists) return; // 다른 기기에서 이미 넣었으면 그대로
+    await writeDoc('qbank/focus-n5', bank);
+    App.banks.push(bank); App.base.banks[bank.id] = clone(bank);
+  } catch { }
+}
+/* 약점 문제 고르기: 약점 노트 문제 + 약점 문법이 들어간 문제 → 안 푼 것, 틀린 것, 오래된 것 순 */
+function focusQuestions(n = 5, exclude = new Set()) {
+  const set = new Set(focusIds());
+  const pool = bankQuestions((q, b) => q.area === 'g' && !exclude.has(q.id) && (b.source === 'focus' || q.focus || (q.items || []).some(id => set.has(id))));
+  const score = q => (q.seen ? 0 : 100) + (q.seen && (q.ok || 0) < q.seen ? 30 : 0) - (q.seen || 0) * 3 + Math.random() * 10;
+  const out = pool.map(q => [q, score(q)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => x[0]);
+  return out;
+}
+
+/* 바꿔 말하기 다양화: 매번 다른 유형으로 */
+const PARA_TYPES = ['반대말+부정 (広いです ＝ 狭くないです)', '반대 동작 (出かけませんでした ＝ 家にいました)', '주고받기 (友達に本を貸しました ＝ 友達は私に本を借りました)', '시간 표현 (先月 ＝ 一か月前, おととい ＝ 二日前)', '가족·관계 (父の兄 ＝ おじ)', '상태·이유 (忙しいです ＝ 時間がありません)', '쉬운 말로 풀기 (綺麗な部屋 ＝ 掃除してある部屋)', '비슷한 말 (準備 ＝ 用意)'];
+function paraGuide() {
+  return `言い換え類義 규칙: prompt에 문장 하나를 쓰고 바꿔 말할 부분에 [u]밑줄[/u]을 긋고, 보기 4개는 '뜻이 가장 가까운 문장(전체 문장)'으로 만드세요. 이번에는 이 유형들로 골고루: ${shuffle(PARA_TYPES.slice()).slice(0, 3).join(' / ')}. 단순한 유의어 바꾸기만 반복하지 마세요.`;
+}
+/* 독해 다양화: 글 종류·질문 종류를 돌려가며, 최근 지문과 비슷한 주제는 피해요 */
+const READ_GENRES = ['친구에게 보낸 메모', '선생님에게 보낸 이메일', '편지', '일기', '학교·회사 안내문', '가게 광고', '아파트 게시판 공지', 'SNS 글', '여행 안내 팸플릿', '도서관 이용 안내', '아르바이트 모집 공고', '식당 메뉴와 안내', '버스·전철 시간표 안내', '자기소개 글', '날씨와 일정 알림'];
+const READ_TYPES = ['밑줄 친 말(それ·これ)이 가리키는 것', '글쓴이가 그렇게 한 이유', '글의 내용과 맞는 것', '숫자·요일·시간 찾기', '글쓴이가 다음에 할 일', '정보 찾기: 조건에 맞는 것 고르기(안내문·광고·시간표)'];
+function readGuide(level = 5) {
+  const g = shuffle(READ_GENRES.slice()).slice(0, 3), t = shuffle(READ_TYPES.slice()).slice(0, 3);
+  const recent = bankQuestions(q => q.area === 'r' && q.passage).slice(-12).map(q => plainJa(q.passage).replace(/\s/g, '').slice(0, 24)).filter(Boolean);
+  return `독해 문제 규칙: 지문마다 글 종류를 다르게 하세요 (이번에 쓸 글 종류: ${g.join(', ')}). 질문도 매번 다른 종류로 (${t.join(' / ')}).
+'정보 찾기(情報検索)'는 안내문·광고·시간표처럼 표나 항목이 있는 글을 passage에 쓰고, 조건에 맞는 답을 고르게 하세요.
+'中文(중간 글)'을 만들면 같은 passage로 서로 다른 질문 2개를 연속으로 만들어도 좋아요.
+매일 아침 일과·산책 같은 흔한 주제는 피하세요.` + (recent.length ? `\n최근에 낸 지문(이런 주제·내용은 피하세요): ${recent.join(' / ')}` : '');
 }
 
 /* ---------- question bank ---------- */
@@ -471,7 +635,7 @@ function loadArchive() {
 async function archiveOldBanks() {
   if (!App.db) return;
   const cut = addDays(App.today, -30);
-  const old = App.banks.filter(b => !b._arch && b.created && b.created < cut && (b.qs || []).every(q => q.seen || q.bad)).slice(0, 10);
+  const old = App.banks.filter(b => !b._arch && b.source !== 'focus' && b.created && b.created < cut && (b.qs || []).every(q => q.seen || q.bad)).slice(0, 10);
   for (const b of old) {
     try {
       const { _dirty, _arch, ...data } = b;
@@ -481,9 +645,25 @@ async function archiveOldBanks() {
     } catch { break; }
   }
 }
+/* 익힘 항목만 묻는 문제는 빼요 (문법·단어 섞인 문제는 하나라도 익힘이 아니면 그대로) */
+const isMastered = id => status(canon(id)) === 'm';
+const checkDue = id => { const p = P(canon(id)); return !!p && p.s === 'm' && !!p.nx && p.nx <= App.today; };
+/* 새 기준(한 번 맞히면 익힘)으로 한 번만 옮기기: 학습 중인데 마지막 답이 정답이면 익힘으로 */
+function migrateInstantMastery() {
+  if (App.state.instM) return 0;
+  let n = 0;
+  for (const [ck, chunk] of Object.entries(App.prog)) for (const [id, p] of Object.entries(chunk)) {
+    if (!App.byId[id] || App.alias[id] || !['l', 'a'].includes(p.s) || !/o$/.test(p.h || '')) continue;
+    p.s = 'm'; p.ms = 0; p.md = App.today; p.nx = addDays(App.today, M_INTERVALS[0]); n++; markDirty('prog:' + ck);
+  }
+  App.state.instM = App.today; saveState(); flushSaves();
+  if (n) toast(`마지막에 맞힌 ${n}개를 익힘으로 올렸어요. 1주 뒤 확인 문제로 다시 볼게요.`);
+  return n;
+}
+const onlyMastered = q => Array.isArray(q.items) && q.items.length > 0 && q.items.every(isMastered);
 function bankQuestions(filter = () => true) {
   const out = [];
-  for (const b of App.banks) for (const q of b.qs || []) if (!q.bad && filter(q, b)) out.push(Object.assign({ bank: b.id }, q));
+  for (const b of App.banks) for (const q of b.qs || []) if (!q.bad && q.area !== 'l' && !onlyMastered(q) && filter(q, b)) out.push(Object.assign({ bank: b.id }, q));
   return out;
 }
 function markSeen(q, ok) {
@@ -544,8 +724,15 @@ function readMap() {
   for (const v of allVocab()) { if (!/[\u4e00-\u9faf]/.test(v.w) || !v.r) continue; const k = v.w.split(/[;；]/)[0].trim(); if (!m.has(k)) m.set(k, new Set()); m.get(k).add(v.r.split(/[;；]/)[0].trim()); }
   return (_readMap = m);
 }
+// 한 글자 한자는 문맥에 따라 읽기가 달라서(一日中의 中=じゅう, 授業中=ちゅう) 단어장 읽기로 바꾸지 않아요
+const AMBIG_K = new Set([...'中日月年人間前後上下方分時生物家所内外目気行入出来']);
 function fixFuri(t) {
-  return String(t || '').replace(FURI_RE, (all, k, r) => { const set = readMap().get(k); if (set && set.size === 1) { const only = [...set][0]; if (only !== r && /^[\u3040-\u309f]+$/.test(only)) return `{${k}|${only}}`; } return all; });
+  return cleanFuri(String(t || '').replace(FURI_RE, (all, k, r) => { if (k.length === 1) return all; const set = readMap().get(k); if (set && set.size === 1) { const only = [...set][0]; if (only !== r && /^[\u3040-\u309f]+$/.test(only)) return `{${k}|${only}}`; } return all; }));
+}
+/* 이미 저장된 문제의 잘못된 한 글자 읽기 정리: 빈칸·다른 한자·숫자 바로 뒤에 붙은 中·日·間 같은 접미 한자는
+   읽기가 달라질 수 있어서(一日中=じゅう) 후리가나를 떼고 한자만 보여줘요 */
+function cleanFuri(t) {
+  return String(t || '').replace(/(（[^（）]*）|\([^()]*\)|[一-龯々〇0-9０-９]|\})\{([^{}|])\|[^{}|]+\}/g, (all, pre, k) => AMBIG_K.has(k) ? pre + k : all);
 }
 // 후리가나가 없는 예전 문제에도 단어장 읽기로 자동 표시 (읽기가 한 가지뿐인 한자 묶음만)
 let _kanjiRead = null;
@@ -578,6 +765,7 @@ function autoFuri(t) {
       let hit = false;
       for (let n = Math.min(blockLen, 6); n >= 1; n--) {
         if (n === 1 && blockLen > 1) break; // 한 글자 읽기는 그 한자가 혼자 쓰일 때만 (日本人의 人 같은 오독 방지)
+        if (n === 1 && AMBIG_K.has(seg[j]) && /[）)一-龯々〇0-9０-９}]/.test(j > 0 ? seg[j - 1] : (i > 0 ? '}' : ''))) break; // （　）中·一日中처럼 앞말에 붙는 中·日 등은 읽기가 달라져서 안 붙여요
         const k = seg.slice(j, j + n), set = map.get(k);
         if (set && set.size === 1) { out += `{${k}|${[...set][0]}}`; j += n; hit = true; break; }
       }
@@ -625,7 +813,10 @@ function itemsForPrompt(ids) {
 }
 const BG = { tasks: 0, set(text) { const el = document.getElementById('bgTask'); if (!el) return; if (text) { el.textContent = text; el.hidden = false; } else el.hidden = true; } };
 async function generateQuestions({ ids, level = 5, counts, source, title, signal, onProgress }) {
-  const want = counts || { '文脈規定(v)': 4, '言い換え類義(v)': 2, '文法形式の判断(g)': 6, '文の組み立て(g)': 3, '読解 短文(r)': 2, '聴解 課題理解/ポイント理解(l)': 3 };
+  const want = counts || { '文脈規定(v)': 4, '言い換え類義(v)': 2, '文法形式の判断(g)': 6, '文の組み立て(g)': 3, '読解 内容理解 短文(r)': 2, '読解 情報検索(r)': 1, '聴解 課題理解/ポイント理解(l)': 3 };
+  // 최근 공부한 문법은 꼭 출제 대상에 넣어요
+  const recentG = recentGrammar(14);
+  if (Object.keys(want).some(k => /\(g\)/.test(k))) ids = [...new Set([...recentG.slice(0, 4), ...shuffle(focusIds()).slice(0, 3), ...(ids || [])])];
   // 한 번에 많이 만들면 답이 잘리므로 6문항 안팎으로 나눠 동시에 요청
   const entries = Object.entries(want).filter(([, n]) => n > 0);
   const batches = []; let cur = {}, curN = 0;
@@ -643,8 +834,11 @@ async function generateQuestions({ ids, level = 5, counts, source, title, signal
 ${itemsForPrompt(shuffle(ids).slice(0, 14))}
 
 학습자가 이미 배운 문법(이 범위를 넘는 문법은 쓰지 마세요): ${learnedContext(level)}
-어휘·문법 수준: N${level} 범위 안에서만.
+${recentG.length && Object.keys(b).some(k => /\(g\)/.test(k)) ? `최근 공부한 문법(문법 문제에 우선해서 써 주세요): ${recentG.slice(0, 8).map(id => App.byId[id]?.p).filter(Boolean).join(' / ')}\n` : ''}어휘·문법 수준: N${level} 범위 안에서만.
 만들 문제 (총 ${n}개): ${Object.entries(b).map(([k, v]) => `${k} ${v}개`).join(', ')}
+${Object.keys(b).some(k => /\(r\)/.test(k)) ? readGuide(level) : ''}
+${Object.keys(b).some(k => /言い換え/.test(k)) ? paraGuide() : ''}
+${Object.keys(b).some(k => /\(g\)/.test(k)) ? focusGuide() : ''}
 각 문제의 items에는 위 목록의 id 중 실제로 묻는 항목을 넣으세요.
 ${qSpec(level)}`;
     try {
@@ -802,6 +996,7 @@ function noteMode(q) {
   const p = P(q.items[0]); if (m && p) p.qm = m;
 }
 function ruleQ(id, mode) {
+  if (isMastered(id) && !checkDue(id)) return null; // 익힘은 문제로 안 내요 (확인할 때가 된 것만)
   const q = vocabQuestion(id, mode);
   if (q && !q.choices && q._pool) return finishRule(q);
   return q;
@@ -890,6 +1085,120 @@ async function audioUsage(month) {
   return { n: list.length, sec, cost: sec / 60 * rate, total: Object.keys(idx).length };
 }
 
+/* ---------- 숫자 페이지 넘기기: ‹ 1 2 3 … 9 › ---------- */
+function pager(total, per, cur, onGo, label = '개') {
+  const pages = Math.ceil(total / per);
+  if (pages <= 1) return null;
+  const go = p => { if (p < 0 || p >= pages || p === cur) return; onGo(p); };
+  const nums = new Set([0, pages - 1, cur - 1, cur, cur + 1].filter(p => p >= 0 && p < pages));
+  if (cur <= 2) [1, 2, 3].forEach(p => p < pages && nums.add(p));
+  if (cur >= pages - 3) [pages - 2, pages - 3, pages - 4].forEach(p => p >= 0 && nums.add(p));
+  const list = [...nums].sort((a, b) => a - b);
+  const btns = []; let prev = -1;
+  for (const p of list) { if (p - prev > 1) btns.push(h('span', { class: 'pg-gap' }, '…')); btns.push(h('button', { class: 'pg-n' + (p === cur ? ' on' : ''), onclick: () => go(p) }, String(p + 1))); prev = p; }
+  const from = cur * per + 1, to = Math.min(total, (cur + 1) * per);
+  return h('div', { class: 'pager' },
+    h('button', { class: 'pg-a', disabled: cur === 0, 'aria-label': '이전', onclick: () => go(cur - 1) }, '‹'), ...btns,
+    h('button', { class: 'pg-a', disabled: cur === pages - 1, 'aria-label': '다음', onclick: () => go(cur + 1) }, '›'),
+    h('span', { class: 'pg-info' }, `${total}${label} 중 ${from}–${to}`));
+}
+const scrollTop = el => { try { const y = el.getBoundingClientRect().top + window.scrollY - 16; if (y < window.scrollY) window.scrollTo({ top: y, behavior: 'smooth' }); } catch { } };
+
+/* ---------- 유의어·반대말 ----------
+   기본 자료(data/related.json, N5·N4 핵심) + AI가 찾아 저장한 것(custom/related) */
+let _rel = null;
+function relIndex() {
+  if (_rel) return _rel;
+  const m = {}; const add = (a, k, b, extra) => { (m[a] = m[a] || { ant: [], syn: [], pairs: [] })[k].includes(b) || m[a][k].push(b); if (extra) m[a].pairs.push(extra); };
+  for (const p of App.RELDATA?.ant || []) { add(p.a, 'ant', p.b, p); add(p.b, 'ant', p.a, p); }
+  for (const [a, b] of App.RELDATA?.syn || []) { add(a, 'syn', b); add(b, 'syn', a); }
+  return (_rel = m);
+}
+App.relAI = null; // { id: { syn:[{w,r,m}], ant:[{w,r,m}] } }
+async function loadRelAI() {
+  if (App.relAI) return App.relAI;
+  App.relAI = {};
+  try { const s = await App.db?.doc('custom/related').get(); if (s?.exists) App.relAI = clone(s.data().items || {}); } catch { }
+  return App.relAI;
+}
+/* 한 단어의 비슷한 말·반대말 → [{id?, w, r, m}] */
+function relatedOf(id) {
+  const r = relIndex()[canon(id)] || { ant: [], syn: [] }, ai = App.relAI?.[canon(id)] || {};
+  const fromIds = ids => ids.map(x => App.byId[x]).filter(Boolean).map(v => ({ id: v.id, w: v.w.split(/[;；]/)[0], r: v.r, m: v.m }));
+  const merge = (a, b) => { const out = [...a]; for (const x of b || []) if (x?.w && !out.some(y => y.w === x.w)) out.push(x); return out.slice(0, 4); };
+  return { syn: merge(fromIds(r.syn), ai.syn), ant: merge(fromIds(r.ant), ai.ant) };
+}
+async function fetchRelAI(it) {
+  const r = await aiJSON(`일본어 단어 「${it.w}」(${it.r}, 뜻: ${it.m})의 비슷한 말과 반대말을 JLPT N5~N3 수준 단어로 알려 주세요. 자연스럽게 바꿔 쓸 수 있는 것만, 없으면 빈 배열.
+JSON만: {"syn":[{"w":"표기","r":"히라가나","m":"한국어 뜻"}],"ant":[{"w":"표기","r":"히라가나","m":"한국어 뜻"}]} (각 최대 3개)`, { modelTier: 'quick' });
+  const clean = a => (Array.isArray(a) ? a : []).filter(x => x && x.w && x.w !== it.w).slice(0, 3).map(x => { const v = matchVocab(String(x.w), String(x.r || '')); return v ? { id: v.id, w: v.w.split(/[;；]/)[0], r: v.r, m: v.m } : { w: String(x.w).slice(0, 20), r: String(x.r || '').slice(0, 30), m: String(x.m || '').slice(0, 40) }; });
+  const entry = { syn: clean(r?.syn), ant: clean(r?.ant), at: App.today };
+  await loadRelAI(); App.relAI[canon(it.id)] = entry;
+  mergeWrite('custom/related', cur => { const d = cur || { items: {} }; (d.items = d.items || {})[canon(it.id)] = entry; return d; }).catch(() => {});
+  return entry;
+}
+/* 후리가나: 広い(ひろい) → {広|ひろ}い */
+function furiOf(w, r) {
+  w = String(w).split(/[;；]/)[0]; r = String(r || '').split(/[;；]/)[0];
+  if (!/[一-龯々]/.test(w) || !r) return w;
+  let k = 0; while (k < w.length && k < r.length && w[w.length - 1 - k] === r[r.length - 1 - k] && /[ぁ-ん]/.test(w[w.length - 1 - k])) k++;
+  const kan = w.slice(0, w.length - k), rd = r.slice(0, r.length - k), tail = w.slice(w.length - k);
+  return /^[一-龯々]+$/.test(kan) ? `{${kan}|${rd}}${tail}` : w;
+}
+/* 형용사 부정형: 広い→広くない, いい→よくない, 静か→静かじゃない */
+function adjNeg(v, kind) {
+  const w = v.w.split(/[;；]/)[0], r = v.r.split(/[;；]/)[0];
+  if (kind === 'na') return furiOf(w, r) + 'じゃない';
+  if (w === 'いい') return 'よくない';
+  return furiOf(w.slice(0, -1), r.slice(0, -1)) + 'くない';
+}
+const adjKind = (p, id) => p.t === 'i' || p.t === 'na' ? p.t : p.t === 'i-na' ? (id === p.a ? 'i' : 'na') : p.t === 'na-i' ? (id === p.a ? 'na' : 'i') : null;
+const PARA_DOMAINS = [['広い', '狭い', '大きい', '小さい'], ['暑い', '寒い', '熱い', '冷たい', '温かい', '涼しい'], ['早い', '遅い', '速い'], ['易しい', '難しい', '簡単'], ['楽しい', 'つまらない', '面白い'], ['多い', '少ない'], ['高い', '安い', '低い'], ['静か', 'にぎやか', 'うるさい'], ['いい', '悪い', '綺麗', '汚い'], ['忙しい', '暇']];
+/* 바꿔 말하기(言い換え類義) 문제: 반대말 + ない = 같은 뜻 (広いです ＝ 狭くないです) */
+function paraQuestion(id) {
+  id = canon(id);
+  const pairs = (relIndex()[id]?.pairs || []).filter(p => p.f && adjKind(p, id));
+  if (!pairs.length) return synQuestion(id);
+  const p = pairs[Math.random() * pairs.length | 0];
+  const oid = p.a === id ? p.b : p.a, X = App.byId[id], Y = App.byId[oid];
+  if (!X || !Y) return null;
+  const kx = adjKind(p, id), ky = adjKind(p, oid);
+  const pos = (v, k) => furiOf(v.w, v.r) + (k === 'na' ? '' : '');
+  // 헷갈리게 하되 정답이 둘이 되지 않게: 뜻이 가까운 영역(크기·온도·속도 등)의 형용사는 오답으로 안 써요
+  const dom = x => { const w = App.byId[x]?.w.split(/[;；]/)[0] || ''; return PARA_DOMAINS.findIndex(d => d.includes(w)); };
+  const myDom = new Set([dom(id), dom(oid)].filter(d => d >= 0));
+  const others = (App.RELDATA?.ant || []).filter(q => q.f && q !== p && q.a !== id && q.b !== id && !myDom.has(dom(q.a)) && !myDom.has(dom(q.b)));
+  const z = others[Math.random() * others.length | 0]; const zid = z ? (Math.random() < .5 ? z.a : z.b) : null; const Z = App.byId[zid];
+  const right = p.f + adjNeg(Y, ky) + 'です。';
+  const wrong = [p.f + pos(Y, ky) + 'です。', p.f + adjNeg(X, kx) + 'です。', Z ? p.f + adjNeg(Z, adjKind(z, zid)) + 'です。' : null].filter(Boolean);
+  const choices = shuffle([right, ...wrong]).slice(0, 4);
+  while (choices.length < 4) choices.push('—');
+  const wy = Y.w.split(/[;；]/)[0], wx = X.w.split(/[;；]/)[0];
+  return { id: 'pq' + id + oid, area: 'v', sub: '言い換え類義', items: [id, oid], rule: 1,
+    prompt: p.f + '[u]' + pos(X, kx) + 'です[/u]。\n밑줄 친 부분과 뜻이 가장 가까운 것은?', choices, ans: choices.indexOf(right),
+    expl: `${wx}(${X.m}) = ${wy}(${Y.m})의 반대 → 「${wy}」에 ない를 붙이면 「${wx}」와 같은 뜻이에요.` };
+}
+/* 비슷한 말 고르기 (문장 틀이 없는 단어) */
+function synQuestion(id) {
+  const X = App.byId[id]; if (!X || X.t !== 'v') return null;
+  const syn = relatedOf(id).syn.filter(s => s.id && App.byId[s.id]); if (!syn.length) return null;
+  const S = App.byId[syn[Math.random() * syn.length | 0].id];
+  const pool = shuffle(allVocab().filter(v => v.id !== X.id && v.id !== S.id && Math.abs((v.l || 0) - (X.l || 0)) <= 1 && v.m !== S.m)).slice(0, 3);
+  const cs = shuffle([S, ...pool]);
+  return { id: 'sq' + id, area: 'v', sub: '言い換え類義', items: [id], rule: 1, prompt: `[u]${furiOf(X.w, X.r)}[/u]와 뜻이 가장 가까운 말은?`,
+    choices: cs.map(v => furiOf(v.w, v.r)), ans: 0 + cs.indexOf(S), expl: `${X.w.split(/[;；]/)[0]}(${X.m}) ≒ ${S.w.split(/[;；]/)[0]}(${S.m})` };
+}
+/* 문제 묶음 안의 단어 일부를 바꿔 말하기 문제로 (최대 n개) */
+function mixPara(qs, n = 3) {
+  let left = n;
+  return qs.map(q => {
+    if (left <= 0 || !q || q.area !== 'v' || !q.rule || !q.items?.length) return q;
+    const id = q.items[0]; if (!relIndex()[canon(id)] || isMastered(id)) return q;
+    const pq = paraQuestion(id); if (!pq) return q;
+    left--; return pq;
+  });
+}
+
 /* ---------- db load ---------- */
 async function loadAll() {
   const db = App.db; if (!db) return;
@@ -922,6 +1231,7 @@ async function loadAll() {
 }
 function saveCustom() {
   const local = clone({ vocab: App.custom.vocab, grammar: App.custom.grammar });
+  for (const v of local.vocab) fixVocabEntry(v); // 저장 전에 칸이 뒤섞인 단어를 바로잡아요
   return mergeWrite('custom/items', cur => {
     const out = { vocab: cur?.vocab || [], grammar: cur?.grammar || [], alias: cur?.alias || {} };
     for (const k of ['vocab', 'grammar']) for (const it of local[k]) { const i = out[k].findIndex(x => x.id === it.id); if (i >= 0) out[k][i] = it; else out[k].push(it); }

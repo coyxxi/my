@@ -1,7 +1,7 @@
 /* 일본어 공부방 · quiz runner */
 'use strict';
 function fmtPrompt(s) {
-  return esc(s).replace(/\{([^{}|]+)\|([^{}|]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>').replace(/\[u\]([\s\S]*?)\[\/u\]/g, '<u class="tgt">$1</u>').replace(/★/g, '<span class="star">★</span>').replace(/\n/g, '<br>');
+  return esc(cleanFuri(s)).replace(/\{([^{}|]+)\|([^{}|]+)\}/g, '<ruby>$1<rt>$2</rt></ruby>').replace(/\[u\]([\s\S]*?)\[\/u\]/g, '<u class="tgt">$1</u>').replace(/★/g, '<span class="star">★</span>').replace(/\n/g, '<br>');
 }
 function qRef(q) { return q.bank ? { bank: q.bank, id: q.id } : { ...q }; }
 function resolveRef(r) {
@@ -131,10 +131,24 @@ function retryOf(q) {
   }
   return Object.assign(r, { id: q.id + '~r', retry: true, retryOf: q.id, bank: undefined });
 }
+/* ---------- 기기 간 이어 풀기: 답할 때마다 계정(state/resume)에 저장 ---------- */
+const RESUME_PATH = 'state/resume';
+const devName = () => window.matchMedia('(max-width:900px)').matches ? '핸드폰' : '노트북';
+function saveResume(d) { clearTimeout(saveResume.t); saveResume.t = setTimeout(() => App.db?.doc(RESUME_PATH).set(d).catch(() => {}), 300); }
+async function clearResume(sid) {
+  clearTimeout(saveResume.t);
+  try { const s = await App.db.doc(RESUME_PATH).get(); if (s.exists && (!sid || s.data()?.sid === sid)) await App.db.doc(RESUME_PATH).delete(); } catch { }
+}
 function runQuiz(root, qs, opts = {}) {
   const mode = opts.mode || 'practice';
   qs = qs.filter(Boolean); qs.forEach(q => { if (q.bank && ruleFixQ(q)) { const b = App.banks.find(x => x.id === q.bank); const o = b?.qs?.find(x => x.id === q.id); if (o && o !== q) ruleFixQ(o); if (b) { b._dirty = true; scheduleBankSave(); } } else ruleFixQ(q); });
   const res = []; let i = 0, startAt = Date.now(), timerId = null;
+  // 이어 풀기: 시험 모드(제한 시간)는 빼고 모든 연습 문제에 적용
+  const canResume = mode !== 'exam' && opts.resume !== false && !!App.db;
+  const sid = opts.resume?.sid || Math.random().toString(36).slice(2, 10);
+  const rTitle = opts.resumeTitle || root.closest?.('.overlay')?.querySelector('.ovtitle')?.textContent || '문제 풀기';
+  if (opts.resume?.res) { opts.resume.res.forEach((r, k) => { if (r) res[k] = r; }); i = Math.min(qs.length - 1, Math.max(0, qs.findIndex((q, k) => !res[k]))); if (qs.every((q, k) => res[k])) i = qs.length - 1; }
+  const persist = () => { if (!canResume) return; try { saveResume({ sid, title: rTitle, sec: opts.resumeSec || null, day: App.today, at: Date.now(), dev: devName(), i, n: qs.length, done: res.filter(Boolean).length, res: res.map(r => r || null), qs: JSON.parse(JSON.stringify(qs)) }); } catch { } };
   root.innerHTML = '';
   const box = h('div', { class: 'quiz' });
   const useLookup = mode !== 'exam' && opts.lookup !== false;
@@ -198,15 +212,21 @@ function runQuiz(root, qs, opts = {}) {
       if (mode === 'exam') { res[i] = { pick: k }; $$('.opt', list).forEach((b, j) => b.classList.toggle('sel', j === k)); return; }
       if (res[i]) return;
       const ok = k === q.ans; res[i] = { pick: k, ok };
+      const resumed = opts.resume && opts.resume.res?.[i];
       if (!q.retry) {
-        recordAnswer(q.items, ok, q.area, ok ? null : qRef(q), q.sub); markSeen(q, ok); noteMode(q);
+        const nm0 = (App.newlyMastered || []).length, dm0 = (App.droppedMastered || []).length;
+        recordAnswer(q.items, ok, q.area, ok ? null : qRef(q), q.sub);
+        q._nm = (App.newlyMastered || []).slice(nm0); q._dm = (App.droppedMastered || []).slice(dm0); markSeen(q, ok); noteMode(q);
         // 틀린 문제는 이 시험 끝에 다른 형태로 한 번 더 (정답률에는 처음 답만 들어가요)
         if (!ok && opts.requeue !== false && !qs.some(x => x.retryOf === q.id)) { const rq = retryOf(q); if (rq) qs.push(rq); }
       }
+      if (!resumed) persist();
       $$('.opt', list).forEach((b, j) => { b.disabled = true; if (j === q.ans) b.classList.add('right'); else if (j === k) b.classList.add('wrong'); });
       foot.innerHTML = '';
       const fb = h('div', { class: 'fb ' + (ok ? 'ok' : 'no') }, h('b', {}, ok ? '정답이에요.' : '아쉬워요. 정답은 ' + (q.ans + 1) + '번.'), q.retry ? h('div', { class: 'muted sm' }, '다시 풀기예요. 정답률·진도에는 처음 답만 들어가요.') : null, !q.retry && !ok && opts.requeue !== false ? h('div', { class: 'muted sm' }, '이 문제는 시험 끝에 한 번 더 나와요.') : null, h('div', { lang: 'ja' }, q.expl || ''), meaningBox(q, !ok));
       foot.append(fb);
+      if (q._nm?.length) fb.append(h('div', { class: 'mst up' }, `익힘으로 올랐어요 · ${q._nm.map(id => itemLabel(App.byId[id])).join(', ')} · 1주 뒤 확인 문제로 다시 봐요`));
+      if (q._dm?.length) fb.append(h('div', { class: 'mst down' }, `익힘 확인에서 틀려서 학습 중으로 돌아갔어요 · ${q._dm.map(id => itemLabel(App.byId[id])).join(', ')}`));
       const sk = typeof strokeBox === 'function' ? kanjiOfQuestion(q) : [];
       if (sk.length) fb.append(h('div', { class: 'stk-qbtns' }, sk.map(k => h('button', { class: 'btn ghost sm', onclick: () => showStrokes(k) }, `✍️ ${k.c} 획순`))));
       if (q.area === 'l' && q.script) foot.append(scriptBox(q));
@@ -232,6 +252,7 @@ function runQuiz(root, qs, opts = {}) {
   function next() { if (i < qs.length - 1) { i++; show(); } else finish(); }
   function finish() {
     TTS.stop(); clearInterval(timerId);
+    if (canResume) clearResume(sid);
     if (mode === 'exam') qs.forEach((q, k) => { const r = res[k] || { pick: -1 }; r.ok = r.pick === q.ans; res[k] = r; recordAnswer(q.items, r.ok, q.area, r.ok ? null : qRef(q), q.sub); markSeen(q, r.ok); noteMode(q); });
     const by = {};
     const main = qs.map((q, k) => k).filter(k => !qs[k].retry); // 점수는 처음 푼 답만
