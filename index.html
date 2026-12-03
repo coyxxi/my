@@ -994,6 +994,19 @@ input.b{font-weight:700}
 .sgn input,.stseg input{position:absolute!important;left:0;top:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
 @media (max-width:760px){.acc2{flex-wrap:wrap;row-gap:6px}.acc2 .nm{flex:1 1 100%}.acc2 .am{margin-right:auto}}
 .brandbtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:6px}.brandbtn .bpen{opacity:0;transition:opacity .15s;color:var(--muted);display:inline-flex}.brandbtn .bpen svg{width:14px;height:14px}.brandbtn:hover .bpen,.brandbtn:focus-visible .bpen{opacity:1}
+.tdate{margin-left:8px;font-size:12px;color:var(--muted);opacity:.85;font-weight:400;white-space:nowrap}
+/* v23 선 아이콘 */
+.emo{display:inline-flex;align-items:center;vertical-align:-3px;margin-right:8px}
+.emo .ico{width:18px;height:18px;color:var(--accent)}
+.side .nav .emo{margin-right:4px;vertical-align:-3px}
+.side .nav .emo .ico{width:18px;height:18px;color:var(--muted)}
+.side .nav[aria-current="page"] .emo .ico{color:var(--accent)}
+.gch .gic{color:var(--accent)}.gch .gic .ico{width:20px;height:20px}
+.pinbar>span[aria-hidden]{display:inline-flex;color:var(--accent)}.pinbar .ico{width:16px;height:16px}
+.q .lb small{font-weight:500;margin-left:4px}
+.panel>.ph h2::after,.hero::before{display:none!important}
+.ico.sm{width:13px;height:13px;vertical-align:-2px;margin-right:3px;flex:none}
+.mstrip b .ico.sm{width:17px;height:17px;vertical-align:-3px;color:var(--accent)}
 </style>
 
 </head>
@@ -1125,7 +1138,7 @@ const sb=SYNC_READY?window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPA
    - 다른 기기가 저장하면 실시간(또는 30초 확인)으로 알아채고, 이 기기에 저장 안 한 변경이 없으면 자동으로 가져와요.
    - 두 기기에서 동시에 고친 경우에만 어느 쪽을 남길지 물어봐요. 몰래 합치지 않아요. */
 let session=null,syncState='local',busy=false,forcePush=false,readOnly=false,saveTimer=null,conflict=false,rtChan=null,ui_newer=false;
-const APP_VER=21;
+const APP_VER=23;
 const SRVKEY=KEY+'.srv',DIRTYKEY=KEY+'.dirty';
 const getSrv=()=>{try{const v=JSON.parse(localStorage.getItem(SRVKEY)||'null');if(v)return v;const b=JSON.parse(localStorage.getItem(KEY+'.base')||'null');return b&&b._updated?{stamp:b._updated}:null}catch(e){return null}};
 const setSrv=st=>{try{localStorage.setItem(SRVKEY,JSON.stringify({stamp:st,at:Date.now()}));localStorage.removeItem(KEY+'.base')}catch(e){}};
@@ -1334,13 +1347,13 @@ function routinePanel(){
 function todoItem(t,showDate,noTag){
   const k='t:'+t.id;
   if(ui.editing===k)return `<li class="todo editing"><form class="efm" data-tedit="${t.id}"><label class="f w">할 일<input name="text" value="${esc(t.text)}" required></label><label class="f">날짜<input type="date" name="date" value="${esc(t.date)}" required></label><label class="f">공간<select name="space">${state.spaces.map(s=>`<option value="${s.id}"${t.space===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}<option value=""${!t.space?' selected':''}>기타</option></select></label>${goalSel(t.goal||'')?`<label class="f">목표${goalSel(t.goal||'')}</label>`:''}<label class="f">반복${repeatSel('none')}</label>${editActs}</form></li>`;
-  return `<li class="todo ${t.done?'done':''}"><button class="check" data-act="toggle" data-id="${t.id}" aria-pressed="${t.done}" aria-label="완료 표시"></button><span class="t">${esc(t.text)}${showDate?` <span class="small">${esc(t.date)}</span>`:''}${(()=>{const G=t.goal&&!ui.inGoal&&findGoal(t.goal);return G?`<span class="gchip">🎯 ${esc(G.g.title)}</span>`:''})()}</span>${noTag?'':`<span class="tag">${esc(spName(t.space))}</span>`}${editBtn(k)}<button class="icon" data-act="deltodo" data-id="${t.id}" aria-label="삭제">×</button></li>`;
+  return `<li class="todo ${t.done?'done':''}"><button class="check" data-act="toggle" data-id="${t.id}" aria-pressed="${t.done}" aria-label="완료 표시"></button><span class="t">${esc(t.text)}${showDate&&t.date?`<span class="tdate">${sd(t.date)} ${wdOf(t.date)}</span>`:''}${(()=>{const G=t.goal&&!ui.inGoal&&findGoal(t.goal);return G?`<span class="gchip">${ico('target','sm')}${esc(G.g.title)}</span>`:''})()}</span>${noTag?'':`<span class="tag">${esc(spName(t.space))}</span>`}${editBtn(k)}<button class="icon" data-act="deltodo" data-id="${t.id}" aria-label="삭제">×</button></li>`;
 }
 const msDupe=x=>state.todos.some(t=>t.date===x.m.date&&t.text===x.m.title);
 function msItem(x,showDate,noTag){
   const {m,g,b,sp}=x,k='m:'+b.id+':'+g.id+':'+m.id;
   if(ui.editing===k)return `<li class="todo editing"><form class="efm" data-medit="${b.id}|${g.id}|${m.id}"><label class="f w">중간 목표<input name="title" value="${esc(m.title)}" required></label><label class="f">날짜<input type="date" name="date" value="${esc(m.date)}" required></label>${editActs}</form></li>`;
-  return `<li class="todo msi ${m.done?'done':''}"><button class="check" data-act="ms" data-b="${b.id}" data-g="${g.id}" data-id="${m.id}" aria-pressed="${m.done}" aria-label="완료 표시"></button><span class="t">${esc(m.title)}${showDate?` <span class="small">${esc(m.date)}</span>`:''}<span class="msg">${ICON.goals}${esc(g.title)}</span></span>${noTag?'':`<span class="tag">${esc(sp.name)}</span>`}${editBtn(k)}<span class="icon" aria-hidden="true" style="visibility:hidden">×</span></li>`;
+  return `<li class="todo msi ${m.done?'done':''}"><button class="check" data-act="ms" data-b="${b.id}" data-g="${g.id}" data-id="${m.id}" aria-pressed="${m.done}" aria-label="완료 표시"></button><span class="t">${esc(m.title)}${showDate&&m.date?`<span class="tdate">${sd(m.date)} ${wdOf(m.date)}</span>`:''}<span class="msg">${ICON.goals}${esc(g.title)}</span></span>${noTag?'':`<span class="tag">${esc(sp.name)}</span>`}${editBtn(k)}<span class="icon" aria-hidden="true" style="visibility:hidden">×</span></li>`;
 }
 function hero(rev){
   const ks=state.keyDates.slice().sort((a,b)=>a.date.localeCompare(b.date));const main=ks.find(k=>k.main)||ks[0];
@@ -1441,7 +1454,7 @@ function settings(){
   <div class="grid" style="margin-top:34px"><section class="panel s5"><div class="ph"><h2>작업 공간</h2><button class="link" data-act="dlg" data-d="space">+ 공간 추가</button></div><div class="tblk"><span style="flex:1"><b>${esc(wsName())}</b> <span class="small">· 전체 이름</span></span><button class="icon" data-act="wsrename" aria-label="전체 이름 바꾸기">${PEN}</button></div>${state.spaces.map((s,i)=>`<div class="tblk"><span style="flex:1">${esc(s.name)}</span><button class="icon" data-act="srename" data-s="${s.id}" aria-label="${esc(s.name)} 이름 바꾸기">${PEN}</button><button class="icon" data-act="smove" data-s="${s.id}" data-n="-1" ${i===0?'disabled':''} aria-label="위로">↑</button><button class="icon" data-act="smove" data-s="${s.id}" data-n="1" ${i===state.spaces.length-1?'disabled':''} aria-label="아래로">↓</button><button class="icon" data-act="delspace" data-s="${s.id}" aria-label="삭제">×</button></div>`).join('')}
   <h3>동기화</h3><p class="small" style="margin:0 0 10px">${!sb?'아직 동기화가 꺼져 있어요.':session?esc(session.user.email)+' 계정으로 모든 기기와 동기화 중이에요.':'로그인하지 않아 이 기기에만 저장되고 있어요.'}</p>${sb?(session?'<button class="btn ghost sm" data-act="logout">로그아웃</button>':'<button class="btn ghost sm" data-act="login">로그인</button>'):''}
   <h3>백업</h3><p class="small" style="margin:0 0 10px">한 달에 한 번쯤 내려받아 두면 안심이에요.</p><div class="addrow" style="flex-wrap:wrap"><button class="btn ghost sm" data-act="export">백업 내보내기</button><button class="btn ghost sm" data-act="import">불러오기</button><button class="btn danger sm" data-act="wipeall">모든 데이터 지우고 새로 시작</button></div>${dataPanel()}</section>
-  <section class="s7 stack"><div class="ph" style="margin:0"><h2>연결</h2></div>${connCards()}</section></div>${monthlyCal()}`;
+  <section class="s7 stack"><div class="ph" style="margin:0"><h2>연결</h2></div>${connCards()}</section></div>`;
 }
 function openDlg(d){ui.dlg=d;renderDlg();if(!dlg.open)dlg.showModal()}
 function renderDlg(){
@@ -1910,7 +1923,7 @@ function monthInfo(){
   const done=goals.filter(x=>{const P=goalProgress(x.b,x.g);return P.n&&P.dn===P.n}).length;
   return {M,dim,d,goals,done};
 }
-function monthStrip(){const I=monthInfo();return `<button class="mstrip" data-view="settings" aria-label="먼슬리 달력 보기"><b>🗓️ ${I.M}월</b><div><div class="bar"><span style="width:${Math.round(I.d/I.dim*100)}%"></span></div><span class="small">${I.d}일째 / ${I.dim}일${I.goals.length?`, 이번 달 목표 ${I.goals.length}개 중 ${I.done}개 완료`:''}</span></div><span class="small">먼슬리 ›</span></button>`}
+function monthStrip(){const I=monthInfo();return `<div class="mstrip" style="cursor:default"><b>${ico('cal','sm')} ${I.M}월</b><div><div class="bar"><span style="width:${Math.round(I.d/I.dim*100)}%"></span></div><span class="small">${I.d}일째 / ${I.dim}일${I.goals.length?`, 이번 달 목표 ${I.goals.length}개 중 ${I.done}개 완료`:''}</span></div><span></span></div>`}
 function monthGoalsPanel(){
   const I=monthInfo();
   const rows=I.goals.map(({g,sp,b})=>{const P=goalProgress(b,g),p=P.p,nx=P.next?{title:P.next.t,date:P.next.d}:null;
@@ -1978,7 +1991,7 @@ document.addEventListener('toggle',e=>{const d=e.target;if(d.tagName==='DETAILS'
 /* ===== v15: 할 일에 목표 연결, 모든 데이터 지우기 ===== */
 function findGoal(key){if(!key)return null;const [bid,gid]=String(key).split('|');for(const sp of state.spaces)for(const b of sp.blocks)if(b.id===bid&&b.type==='goals'){const g=(state.data[b.id]||[]).find(x=>x.id===gid);if(g)return {g,b,sp}}return null}
 function allGoals(){const r=[];state.spaces.forEach(sp=>sp.blocks.forEach(b=>{if(b.type==='goals')(state.data[b.id]||[]).forEach(g=>r.push({g,b,sp}))}));return r}
-function goalSel(sel,spId){const gs=allGoals().filter(x=>!spId||x.sp.id===spId);if(!gs.length)return '';return `<select name="goal" aria-label="목표"><option value="">목표 없음</option>${gs.map(x=>`<option value="${x.b.id}|${x.g.id}"${sel===x.b.id+'|'+x.g.id?' selected':''}>🎯 ${esc(x.g.title)}${spId?'':' ('+esc(x.sp.name)+')'}</option>`).join('')}</select>`}
+function goalSel(sel,spId){const gs=allGoals().filter(x=>!spId||x.sp.id===spId);if(!gs.length)return '';return `<select name="goal" aria-label="목표"><option value="">목표 없음</option>${gs.map(x=>`<option value="${x.b.id}|${x.g.id}"${sel===x.b.id+'|'+x.g.id?' selected':''}>${ico('target','sm')}${esc(x.g.title)}${spId?'':' ('+esc(x.sp.name)+')'}</option>`).join('')}</select>`}
 const goalTodos=(b,g)=>state.todos.filter(t=>t.goal===b.id+'|'+g.id);
 function goalProgress(b,g){const all=[...(g.ms||[]).map(m=>({t:m.title,d:m.date,done:m.done})),...goalTodos(b,g).map(t=>({t:t.text,d:t.date,done:t.done}))].sort((x,y)=>String(x.d).localeCompare(String(y.d)));const dn=all.filter(x=>x.done).length;return {all,dn,n:all.length,p:all.length?Math.round(dn/all.length*100):0,next:all.find(x=>!x.done)}}
 function blankState(){const t=migrate(seed());return {layout:'a1',keyDates:[],chapters:[],spaces:[],templates:t.templates,todos:[],routines:[],data:{},v5:true,v8:true,v10:true,homePrefs:{hidden:{},order:[],progOff:false,feat:(state.homePrefs&&state.homePrefs.feat)||{}}}}
@@ -2234,7 +2247,7 @@ function todoItem(t,showDate,noTag){
   const k='t:'+t.id;
   if(ui.editing===k)return `<li class="todo editing"><form class="efm" data-tedit="${t.id}"><label class="f w">할 일<input name="text" value="${esc(t.text)}" required></label><label class="f">날짜<input type="date" name="date" value="${esc(t.date)}" required></label><label class="f">시작 (선택)<input type="time" name="start" value="${esc(t.start||'')}" step="900"></label><label class="f">끝 (선택)<input type="time" name="end" value="${esc(t.end||'')}" step="900"></label><label class="f">공간<select name="space">${state.spaces.map(s=>`<option value="${s.id}"${t.space===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}<option value=""${!t.space?' selected':''}>기타</option></select></label>${goalSel(t.goal||'')?`<label class="f">목표${goalSel(t.goal||'')}</label>`:''}<label class="f">반복${repeatSel('none')}</label>${editActs}</form></li>`;
   const G=t.goal&&!ui.inGoal&&findGoal(t.goal);
-  return `<li class="todo ${t.done?'done':''}"><button class="check" data-act="toggle" data-id="${t.id}" aria-pressed="${t.done}" aria-label="완료 표시"></button><span class="t">${esc(t.text)}${showDate?` <span class="small">${esc(t.date)}</span>`:''}${G?`<span class="gchip">🎯 ${esc(G.g.title)}</span>`:''}</span>${t.start?`<span class="tm">${esc(t.start)}${t.end?'–'+esc(t.end):''}</span>`:''}${noTag?'':`<span class="tag">${esc(spName(t.space))}</span>`}${editBtn(k)}<button class="icon" data-act="deltodo" data-id="${t.id}" aria-label="삭제">×</button></li>`;
+  return `<li class="todo ${t.done?'done':''}"><button class="check" data-act="toggle" data-id="${t.id}" aria-pressed="${t.done}" aria-label="완료 표시"></button><span class="t">${esc(t.text)}${showDate&&t.date?`<span class="tdate">${sd(t.date)} ${wdOf(t.date)}</span>`:''}${G?`<span class="gchip">${ico('target','sm')}${esc(G.g.title)}</span>`:''}</span>${t.start?`<span class="tm">${esc(t.start)}${t.end?'–'+esc(t.end):''}</span>`:''}${noTag?'':`<span class="tag">${esc(spName(t.space))}</span>`}${editBtn(k)}<button class="icon" data-act="deltodo" data-id="${t.id}" aria-label="삭제">×</button></li>`;
 }
 const byTime=(a,b)=>(a.date||'').localeCompare(b.date||'')||(HM(a.start)??9999)-(HM(b.start)??9999);
 /* 홈 할 일: 루틴은 루틴 칸으로 빠져요 */
@@ -2282,10 +2295,10 @@ function boardPanel(){
   const card=x=>{const s=curStage(x.g),I=stageItems(x,s),P=s?{p:I.n?Math.round(I.dn/I.n*100):0,dn:I.dn,n:I.n}:goalProgress(x.b,x.g),n=nextUp(x),k=gk(x),due=s?s.end:x.g.due,dd=due?days(TODAY,due):null;
     return `<div class="sc${x.g.focus?' focus':''}">${x.g.focus?'<span class="fbadge">이번 주 집중</span>':''}<button class="star" data-act="gfocus" data-g="${k}" aria-pressed="${!!x.g.focus}" aria-label="이번 주 집중">★</button><button class="spchip ${SPC(x.sp.id)}" data-view="${x.sp.id}">${esc(x.sp.name)}</button><div class="gn">${s?esc(x.g.title)+' · '+stageNo(x.g,s)+'단계':esc(x.sp.name)+' 목표'}</div><div class="sn">${esc(s?s.title:x.g.title)}</div><div class="pb"><i style="width:${P.p}%"></i></div><div class="ft"><span>할 일 ${P.dn}/${P.n}</span>${due?`<span class="${dd!==null&&dd<=7?'dd':''}">${dday(due)}</span>`:''}</div><div class="nx">${n?`다음 · <b>${esc(n.t)}</b> · ${whenTxt(n.d,n.h)}`:'다음 할 일을 적어 주세요'}</div><div class="acts2"><button data-act="gst" data-g="${k}" data-s="done">끝냄</button><button data-act="gst" data-g="${k}" data-s="rest">쉬기</button></div></div>`};
   const empty=[...Array(Math.max(0,N-on.length))].map(()=>`<div class="sc empty2">빈 칸${nx.length?'<br><span class="small">다음 차례를 올릴 수 있어요</span>':''}</div>`).join('');
-  const row=(x,i,st)=>`<div class="ch${st==='rest'?' rest':''}">${st==='next'?`<span class="n">${i+1}</span>`:''}<span class="spchip ${SPC(x.sp.id)}">${esc(x.sp.name)}</span><span>${esc(x.g.title)}</span><span class="up"><button class="lk" data-act="gst" data-g="${gk(x)}" data-s="on">${st==='next'?'↑ 올리기':'다시 시작'}</button></span></div>`;
+  const row=(x,i,st)=>`<div class="ch${st==='rest'?' rest':''}">${st==='next'?`<span class="n">${i+1}</span>`:''}<span class="spchip ${SPC(x.sp.id)}">${esc(x.sp.name)}</span><span>${esc(x.g.title)}</span><span class="up"><button class="lk" data-act="gst" data-g="${gk(x)}" data-s="on">${st==='next'?'↑ 진행으로':'↑ 다시 진행'}</button></span></div>`;
   return `<section class="v6p"><div class="v6h"><h2>지금 진행 중</h2><span class="slots">${[...Array(N)].map((_,i)=>`<i class="${i<on.length?'':'e'}"></i>`).join('')}</span><span class="r">${on.length} / ${N}칸<button class="lk" data-act="slotset">칸 수</button></span></div>${setup}
   <div class="sl3">${on.map(card).join('')}${empty}</div>
-  ${nx.length||rs.length?`<div class="q"><div><div class="lb">다음 차례 · 칸이 비면 올리기</div>${nx.map((x,i)=>row(x,i,'next')).join('')||'<p class="small">없어요</p>'}</div><div><div class="lb">쉬는 중</div>${rs.map((x,i)=>row(x,i,'rest')).join('')||'<p class="small">없어요</p>'}</div></div>`:''}</section>`;
+  ${nx.length||rs.length?`<div class="q"><div><div class="lb">다음 차례<small>· 칸이 비면 진행 중으로 올려요</small></div>${nx.map((x,i)=>row(x,i,'next')).join('')||'<p class="small">없어요</p>'}</div><div><div class="lb">쉬는 중<small>· 잠깐 멈춘 목표, 할 일은 그대로 남아요</small></div>${rs.map((x,i)=>row(x,i,'rest')).join('')||'<p class="small">없어요</p>'}</div></div>`:''}</section>`;
 }
 function routineCard(){
   if(!feat('routines'))return '';
@@ -2309,7 +2322,7 @@ function home(){
 function goalSel(sel,spId){
   const gs=allGoals().filter(x=>!spId||x.sp.id===spId);if(!gs.length)return '';
   if(sel===''&&spId){const d=gs.find(x=>x.g.focus)||gs.find(x=>x.g.status==='on');if(d)sel=gk(d)}
-  return `<select name="goal" aria-label="목표"><option value="">목표 없음</option>${gs.map(x=>`<option value="${gk(x)}"${sel===gk(x)?' selected':''}>🎯 ${esc(x.g.title)}${spId?'':' ('+esc(x.sp.name)+')'}</option>`).join('')}</select>`;
+  return `<select name="goal" aria-label="목표"><option value="">목표 없음</option>${gs.map(x=>`<option value="${gk(x)}"${sel===gk(x)?' selected':''}>${ico('target','sm')}${esc(x.g.title)}${spId?'':' ('+esc(x.sp.name)+')'}</option>`).join('')}</select>`;
 }
 
 /* 목표 카드 (공간 안) */
@@ -2332,7 +2345,7 @@ function goalsBlock(b,sp){
     const head=`<div class="gch" data-act="gopen" data-id="${g.id}" aria-expanded="${open}"><span class="gic">${g.status==='done'?'✅':'🎯'}</span><div class="tt"><b>${esc(g.title)}</b><div class="meta">${g.due?md(g.due)+' · '+dday(g.due)+' · ':''}${stTxt}${S.length?` · ${S.length}단계${cur?' 중 '+stageNo(g,cur)+'단계':''}`:''}</div></div><span class="pc">${GP.p}%</span><span class="chev">${open?'⌃':'⌄'}</span></div><div class="gbar"><i style="width:${GP.p}%"></i></div>`;
     if(!open)return `<div class="gc2">${head}</div>`;
     const I=stageItems(x,cur),T=(cur?I.T:goalTodos(b,g)).slice().sort(byTime),M=cur?I.M:(g.ms||[]);
-    ui.inGoal=true;const tl=T.length?'<ul class="list gtodos">'+T.map(t=>todoItem(t,false,true)).join('')+'</ul>':'';ui.inGoal=false;
+    ui.inGoal=true;const tl=T.length?'<ul class="list gtodos">'+T.map(t=>todoItem(t,true,true)).join('')+'</ul>':'';ui.inGoal=false;
     const msl=M.length?`<ol class="ms">${M.map(m=>{const mk='m:'+b.id+':'+g.id+':'+m.id;if(ui.editing===mk)return `<li class="editing"><form class="efm" data-medit="${b.id}|${g.id}|${m.id}"><label class="f w">할 일<input name="title" value="${esc(m.title)}" required></label><label class="f">날짜<input type="date" name="date" value="${esc(m.date)}" required></label>${editActs}<button class="link" type="button" data-act="msdel" data-b="${b.id}" data-g="${g.id}" data-id="${m.id}">이 할 일 삭제</button></form></li>`;return `<li class="${m.done?'done':''}"><button class="check" data-act="ms" data-b="${b.id}" data-g="${g.id}" data-id="${m.id}" aria-pressed="${m.done}" aria-label="완료 표시"></button><span class="mtitle">${esc(m.title)}</span><span class="small">${md(m.date)}</span>${!m.done&&m.date<TODAY?'<span class="badge2 late">밀림</span>':'<span></span>'}${editBtn(mk)}</li>`}).join('')}</ol>`:'';
     const RT=(state.routines||[]).filter(r=>r.goal===k),wds=[...Array(7)].map((_,i)=>addDays(monday(TODAY),i));
     const rtl=RT.map(r=>`<div class="stlist"><div class="sr">${esc(r.text)} <span class="small">${RULES[r.rule]}</span><span class="wdots" style="margin-left:auto">${wds.map(d=>`<i class="${!occurs(r,d)?'x':r.done&&r.done[d]?'y':''}${d===TODAY?' t':''}"></i>`).join('')}</span></div></div>`).join('');
@@ -2379,7 +2392,7 @@ function ttPage(){
   const AM=allMs(),keys=state.keyDates||[];
   const head=mode==='week'?`<div class="tthd" style="${cols}"><div></div>${ds.map(d=>{const n=state.todos.filter(t=>t.date===d).length;return `<button class="dh${d===TODAY?' today':''}" data-act="ttday" data-d="${d}"><span>${wdOf(d)}</span><b>${parse(d).getDate()}</b><span class="cnt">${n?n+'개':' '}</span></button>`}).join('')}</div>`:
     `<div class="dstrip">${wk.map(d=>{const n=state.todos.filter(t=>t.date===d).length;return `<button data-act="ttday" data-d="${d}" aria-pressed="${d===ui.day}">${wdOf(d)}<b>${parse(d).getDate()}</b><i class="${n?'':'z'}"></i></button>`}).join('')}</div>`;
-  const allday=`<div class="ttall" style="${cols}"><div class="lb">종일</div>${ds.map(d=>`<div class="a">${keys.filter(k=>k.date===d).map(k=>`<span class="k">★ ${esc(k.title)}</span>`).join('')}${AM.filter(x=>x.m.date===d).map(x=>`<span class="g">🎯 ${esc(x.m.title)}</span>`).join('')}${state.todos.filter(t=>t.date===d&&HM(t.start)===null&&!t.done).map(t=>`<button class="ttchip ${SPC(t.space)}" data-chip="${t.id}" title="${esc(t.text)} · 끌어서 시간표에 놓기">${esc(t.text)}</button>`).join('')}</div>`).join('')}</div>`;
+  const allday=`<div class="ttall" style="${cols}"><div class="lb">종일</div>${ds.map(d=>`<div class="a">${keys.filter(k=>k.date===d).map(k=>`<span class="k">★ ${esc(k.title)}</span>`).join('')}${AM.filter(x=>x.m.date===d).map(x=>`<span class="g">${ico('target','sm')}${esc(x.m.title)}</span>`).join('')}${state.todos.filter(t=>t.date===d&&HM(t.start)===null&&!t.done).map(t=>`<button class="ttchip ${SPC(t.space)}" data-chip="${t.id}" title="${esc(t.text)} · 끌어서 시간표에 놓기">${esc(t.text)}</button>`).join('')}</div>`).join('')}</div>`;
   const y=m=>(m-r0)/30*H,tot=y(r1);
   let hrs='';for(let m=r0;m<r1;m+=60)hrs+=`<div style="height:${H*2}px">${mob?m/60+':00':m/60+':00'}</div>`;
   const nowM=new Date().getHours()*60+new Date().getMinutes();
@@ -2580,6 +2593,46 @@ const staleBlock0=staleBlock;
 staleBlock=function(){const k=KEY+'.reloadAt',last=+(sessionStorage.getItem(k)||0);if(!isDirty()&&Date.now()-last>5*60*1000){sessionStorage.setItem(k,Date.now());location.reload();return}staleBlock0()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkNewVer()});
 setTimeout(checkNewVer,4000);setInterval(checkNewVer,30*60*1000);
+
+/* ===== v23: 깔끔한 선 아이콘 ===== */
+const ICP={
+ home:'<path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/>',
+ cal:'<rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+ set:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+ target:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+ check:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>',
+ checkc:'<circle cx="12" cy="12" r="8"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/>',
+ repeat:'<path d="M17 4l3 3-3 3"/><path d="M20 7H9a5 5 0 0 0-5 5"/><path d="M7 20l-3-3 3-3"/><path d="M4 17h11a5 5 0 0 0 5-5"/>',
+ flag:'<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+ clock:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+ wallet:'<rect x="3.5" y="6" width="17" height="13" rx="3"/><path d="M3.5 10h17"/><circle cx="16" cy="14.5" r="1"/>',
+ cloud:'<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11a3.5 3.5 0 0 0 1 7z"/>',
+ toggle:'<rect x="3" y="7" width="18" height="10" rx="5"/><circle cx="16" cy="12" r="2.6"/>',
+ chart:'<path d="M5 19V11M12 19V5M19 19v-7"/>',
+ book:'<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v14H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19"/>',
+ pen:'<path d="M14.5 5.5l4 4L9 19H5v-4z"/><path d="M12.5 7.5l4 4"/>',
+ layers:'<path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
+ grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+ link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+ globe:'<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16"/>',
+ brief:'<rect x="3.5" y="7" width="17" height="12" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12h17"/>',
+ build:'<path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h7A1.5 1.5 0 0 1 15 5.5V20M15 10h3.5a1.5 1.5 0 0 1 1.5 1.5V20M3 20h18M8.5 8h3M8.5 12h3M8.5 16h3"/>',
+ sun:'<circle cx="12" cy="12" r="3.5"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+ folder:'<path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>',
+ pin:'<path d="M12 21s-6-5.3-6-10a6 6 0 0 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>',
+ note:'<path d="M6 4h9l4 4v12H6z"/><path d="M14 4v5h5M9 13h7M9 17h5"/>',
+ mail:'<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 7l8 6 8-6"/>'
+};
+const ico=(n,cls)=>`<svg class="ico${cls?' '+cls:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICP[n]||ICP.folder}</svg>`;
+const ICO_H=[['오늘 루틴','repeat'],['지금 진행 중','flag'],['이번 주 시간','clock'],['통장','wallet'],['자동 백업','cloud'],['사용하는 기능','toggle'],['이번 달 목표','target'],['오늘 할 일','check'],['완료한 일','checkc'],['중간 목표','target'],['이번 주 진행','chart'],['읽는 중','book'],['작업 중','pen'],['반복 일정','repeat'],['할 일','check'],['목표 쪼개기','target'],['템플릿','layers'],['작업 공간','grid'],['연결','link'],['목표','target'],['메모','note'],['링크','link'],['메일','mail'],['이번 주','cal'],['오늘','cal']];
+function navIco(t){const m=[['홈','home'],['시간표','cal'],['관리','set'],['일본','globe'],['언어','globe'],['독서','book'],['책','book'],['디자인','pen'],['자금','wallet'],['돈','wallet'],['커리어','brief'],['회사','build'],['데일리','sun'],['일상','sun']].find(([k])=>t.includes(k));return m?m[1]:'folder'}
+function decorate(){
+  document.querySelectorAll('#view h2').forEach(h=>{if(h.dataset.e)return;h.dataset.e=1;const t=h.textContent;const m=ICO_H.find(([k])=>t.includes(k));if(m)h.insertAdjacentHTML('afterbegin',`<span class="emo">${ico(m[1])}</span>`)});
+  document.querySelectorAll('.side .nav:not(.add)').forEach(n=>{if(n.dataset.e)return;n.dataset.e=1;n.insertAdjacentHTML('afterbegin',`<span class="emo">${ico(navIco(n.textContent.trim()))}</span>`)});
+  document.querySelectorAll('.gch .gic').forEach(g=>{if(g.dataset.e)return;g.dataset.e=1;g.innerHTML=ico(g.textContent.includes('✅')?'checkc':'target')});
+  document.querySelectorAll('.pinbar > span[aria-hidden]').forEach(p=>{if(p.dataset.e)return;p.dataset.e=1;p.innerHTML=ico('pin')});
+  document.querySelectorAll('.rtn .st').forEach(s=>{if(s.dataset.e)return;s.dataset.e=1;s.textContent=s.textContent.replace('🔥 ','').trim()+' 연속'});
+}
 
 render();
 initSync();
