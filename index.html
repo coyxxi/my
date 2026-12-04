@@ -1007,6 +1007,72 @@ input.b{font-weight:700}
 .panel>.ph h2::after,.hero::before{display:none!important}
 .ico.sm{width:13px;height:13px;vertical-align:-2px;margin-right:3px;flex:none}
 .mstrip b .ico.sm{width:17px;height:17px;vertical-align:-3px;color:var(--accent)}
+.wfiles{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.wf{position:relative;display:inline-flex}
+.wf a{display:flex;align-items:center;gap:8px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:5px 10px 5px 5px;max-width:240px;color:var(--ink);text-decoration:none}
+.wf img,.wf .wfx{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--soft);color:var(--accent);font-size:10.5px;font-weight:700}
+.wfn{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf .icon{position:absolute;top:-7px;right:-7px;background:var(--surface);border:1px solid var(--line);border-radius:50%;width:20px;height:20px;font-size:12px;padding:0;display:grid;place-items:center}
+label.wup{cursor:pointer;display:inline-flex;align-items:center;gap:2px;margin-top:8px;font-size:12.5px;color:var(--accent);font-weight:600}
+/* v26 위클리 */
+.wkb{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:16px 18px;box-shadow:0 4px 14px var(--shadow);margin-bottom:22px}
+.wkb .hd{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.wkb .hd h2{margin:0;font-size:17px}
+.wkb .nv{display:inline-flex;align-items:center;gap:4px;font-size:13.5px}
+.wkb .nv b{font-weight:700;white-space:nowrap}
+.wkb .nv .ar{all:unset;cursor:pointer;padding:2px 8px;color:var(--muted);font-size:16px}
+.wkb .hd .r{margin-left:auto;display:flex;gap:14px}
+.ovb{display:flex;align-items:center;gap:8px;background:var(--warnbg);color:var(--warnfg);border-radius:12px;padding:8px 12px;font-size:12.5px;margin-bottom:10px}
+.ovb b{font-weight:700}.ovb .lk{margin-left:auto;color:var(--warnfg);font-weight:700}
+.w7{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.dc{background:var(--field);border-radius:14px;padding:10px 10px 8px;min-height:190px;display:flex;flex-direction:column;transition:outline-color .1s}
+.dc.today{background:color-mix(in srgb,var(--accent) 8%,var(--surface));outline:1.5px solid var(--accent)}
+.dc.over{outline:2px dashed var(--accent);outline-offset:-2px}
+.dc .dh{display:flex;align-items:baseline;gap:6px;padding:2px 4px 8px;border-bottom:1px dashed var(--line);margin-bottom:4px}
+.dc .dh .wd{font-size:12px;color:var(--muted);font-weight:600}
+.dc .dh b{font-size:17px;font-weight:800;letter-spacing:-.02em}
+.dc.today .dh b{color:var(--accent)}
+.dc.past .dh b,.dc.past .dh .wd{color:var(--muted)}
+.dc .dh .n{margin-left:auto;font-size:11px;color:var(--muted)}
+.dc .dh .tg{font-size:10px;background:var(--accent);color:var(--on-accent);border-radius:99px;padding:1px 7px;font-weight:700}
+.dl{display:flex;flex-direction:column}
+.ti2{display:flex;align-items:flex-start;gap:6px;padding:7px 9px;margin:3px 0;font-size:13.5px;line-height:1.35;background:var(--surface);border-left:3px solid var(--sc);border-radius:6px 9px 9px 6px;cursor:pointer;position:relative;user-select:none}
+.ti2 .tx{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.ti2.done{opacity:.42}
+.ti2 .gi{color:var(--accent);display:inline-flex;flex:none;margin-top:2px}.ti2 .gi .ico.sm{margin:0}
+.ti2 .acts{display:none;gap:0;margin:-3px -5px -3px 0;flex:none}
+.ti2 .acts .icon{width:22px;height:22px;padding:0;display:grid;place-items:center}
+.ti2 .acts .icon svg{width:13px;height:13px}
+.ti2:hover .acts,.ti2:focus-within .acts{display:flex}
+.ti2:hover .gi{display:none}
+.ti2.drag{opacity:.35}
+.dc .add{all:unset;cursor:pointer;margin-top:auto;padding:8px 4px 2px;font-size:12px;color:var(--muted)}
+.dc .add:hover{color:var(--accent)}
+.wadd{margin-top:auto;display:flex;flex-direction:column;gap:4px;padding-top:6px}
+.wadd input,.wadd select{width:100%;box-sizing:border-box;background:var(--surface);border:1px solid var(--accent);border-radius:9px;padding:7px 9px;font-size:13px}
+.wadd select{border-color:var(--line);font-size:12px;padding:5px 8px}
+.sumc{background:transparent;border:1px dashed var(--line)}
+.bar6{height:6px;background:var(--field);border-radius:99px;overflow:hidden;margin:8px 4px 0}.bar6 i{display:block;height:100%;background:var(--accent)}
+.legend6{display:flex;flex-direction:column;gap:6px;margin:12px 4px 0;font-size:12px;color:var(--muted)}
+.legend6 span{display:inline-flex;align-items:center;gap:6px}.legend6 i{width:10px;height:10px;border-radius:3px;background:var(--sc);display:inline-block}
+.hgrid.v26{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.hgrid.v26>.deskonly>.fold{margin:0}
+@media (prefers-color-scheme: dark){.dc .dh .tg{background:#4A6893;color:#fff}}
+@media (max-width:1100px) and (min-width:761px){.w7{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.hgrid.v26{grid-template-columns:1fr}}
+/* v27: 완료는 줄그음 없이 연하게 */
+.done .t,.row.done .rowmain span,.ms li.done .mtitle,.ev.done b,.ttchip.done,.cal .ev.dn{text-decoration:none!important}
+.todo.done .t,.ms li.done .mtitle,.row.done .rowmain span{color:var(--muted);opacity:.6}
+.todo.done .gchip,.todo.done .tm,.todo.done .tdate{opacity:.6}
+#view[data-v="home"] .todo.done .t{text-decoration:none!important;opacity:.55}
+#view[data-v="home"] .todo.done .tag,#view[data-v="home"] .todo.done .gchip{opacity:.55}
+/* v28: 위클리가 화면 한 번에 들어오게 (노트북) */
+@media (min-width:761px){
+ .w7{grid-auto-rows:max(170px,calc((100vh - 190px)/2))}
+ .w7 .dc{min-height:0;overflow:hidden}
+ .w7 .dc .dl{overflow-y:auto;min-height:0;flex:1 1 auto;scrollbar-width:thin}
+}
+@media (min-width:1600px){.wrap:has(> #view[data-v="home"]),body.home-wide .wrap{max-width:1480px}}
 </style>
 
 </head>
@@ -1138,7 +1204,7 @@ const sb=SYNC_READY?window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPA
    - 다른 기기가 저장하면 실시간(또는 30초 확인)으로 알아채고, 이 기기에 저장 안 한 변경이 없으면 자동으로 가져와요.
    - 두 기기에서 동시에 고친 경우에만 어느 쪽을 남길지 물어봐요. 몰래 합치지 않아요. */
 let session=null,syncState='local',busy=false,forcePush=false,readOnly=false,saveTimer=null,conflict=false,rtChan=null,ui_newer=false;
-const APP_VER=23;
+const APP_VER=28;
 const SRVKEY=KEY+'.srv',DIRTYKEY=KEY+'.dirty';
 const getSrv=()=>{try{const v=JSON.parse(localStorage.getItem(SRVKEY)||'null');if(v)return v;const b=JSON.parse(localStorage.getItem(KEY+'.base')||'null');return b&&b._updated?{stamp:b._updated}:null}catch(e){return null}};
 const setSrv=st=>{try{localStorage.setItem(SRVKEY,JSON.stringify({stamp:st,at:Date.now()}));localStorage.removeItem(KEY+'.base')}catch(e){}};
@@ -1288,7 +1354,7 @@ function listBlock(b){
   const rows=it.length?it.map(i=>{const k='li:'+b.id+':'+i.id;
     if(ui.editing===k)return `<li class="row editing"><form class="efm" data-edit="${b.id}|${i.id}">${L.fields.map(f=>field(f,i[f[0]])).join('')}${editActs}</form></li>`;
     return `<li class="row ${L.check&&i.done?'done':''}">${L.check?`<button class="check" data-act="chk" data-b="${b.id}" data-id="${i.id}" aria-pressed="${!!i.done}" aria-label="완료 표시"></button>`:''}<div class="rowmain">${L.row(i,b)}</div><div class="rowact">${L.extra?L.extra(i,b):''}${editBtn(k)}<button class="icon" data-act="del" data-b="${b.id}" data-id="${i.id}" aria-label="삭제">×</button></div></li>`}).join(''):'<li class="empty">아직 비어 있어요. 아래에서 추가하세요.</li>';
-  return {head:L.head?L.head(it):it.length+'개',body:`<ul class="list">${rows}</ul><details class="adder"><summary>${L.add}</summary><form data-list="${b.id}">${L.fields.map(f=>field(f)).join('')}<button class="btn" type="submit">저장</button></form></details>`};
+  return {head:L.head?L.head(it):it.length+'개',body:`<ul class="list">${rows}</ul><details class="adder"><summary>${L.add}</summary><form data-list="${b.id}">${L.fields.map(f=>field(f)).join('')}${b.type==='works'?'<label class="f w">파일 (선택, Google Drive에 저장)<input type="file" multiple data-wnew="1"></label>':''}<button class="btn" type="submit">저장</button></form></details>`};
 }
 function goalsBlock(b,sp){
   const gs=data(b);
@@ -1785,7 +1851,7 @@ function tplCard(t){
   const used=state.spaces.filter(s=>s.tpl===t.id).map(s=>s.name);
   return `<button class="tcard${ui.tplSel===t.id?' sel':''}" data-act="tplsel" data-t="${t.id}"><span class="tn">${esc(t.name)}<span>블록 ${t.blocks.length}개</span></span><span class="wire">${t.blocks.map(b=>`<i class="${BT[b.type]&&BT[b.type].wide?'w ':''}${TINT[b.type]||'c2'}">${ICON[b.type]||''}${esc(b.title)}</i>`).join('')||'<i class="w c2">빈 템플릿</i>'}</span><span class="use">${used.length?esc(used.join(', '))+'에서 사용 중':'&nbsp;'}</span></button>`;
 }
-function palette(act,attr){return `<div class="palette">${Object.entries(BT).filter(([k])=>!((k==='files'&&!feat('drive'))||(k==='inbox'&&!feat('inbox')))).map(([k,v])=>`<button class="pitem" data-act="${act}" ${attr} data-type="${k}" title="${esc(v.desc)}">${bicon(k)}<span>${esc(v.name)}</span>${k==='inbox'||k==='files'?'<span class="badge-new">새로움</span>':''}</button>`).join('')}</div>`}
+function palette(act,attr){return `<div class="palette">${Object.entries(BT).filter(([k])=>!(k==='inbox'&&!feat('inbox'))).map(([k,v])=>`<button class="pitem" data-act="${act}" ${attr} data-type="${k}" title="${esc(v.desc)}">${bicon(k)}<span>${esc(v.name)}</span>${k==='inbox'||k==='files'?'<span class="badge-new">새로움</span>':''}</button>`).join('')}</div>`}
 function tplEditor(){
   const t=state.templates.find(x=>x.id===ui.tplSel);if(!t)return '';
   return `<div class="editor"><div class="ph" style="margin:0 0 4px"><input class="bt" data-tn="${t.id}" value="${esc(t.name)}" aria-label="템플릿 이름"><button class="btn danger sm" data-act="deltpl" data-t="${t.id}">템플릿 삭제</button></div><p class="lead" style="margin:0">화살표로 순서를 바꾸고, 오른쪽에서 눌러 블록을 더해요. 위 카드 미리보기에 바로 반영돼요.</p>
@@ -1805,7 +1871,7 @@ function connCards(){
   <p class="small">아래 항목이 아이폰, 아이패드, 맥 캘린더에 "나의 작업 공간" 캘린더로 보여요. 작업 공간에서 바꾸면 캘린더에 반영돼요(한 시간 안쪽).</p>
   ${url?`<div class="opts">${[['keys','중요 일정'],['ms','중간 목표'],['todos','할 일'],['routines','반복 일정'],['chapters','챕터 기간']].map(([k,l])=>`<label class="chkl"><input type="checkbox" data-icsopt="${k}"${ic[k]!==false?' checked':''}> ${l}</label>`).join('')}</div>
   <div class="addrow" style="flex-wrap:wrap"><a class="btn sm" href="${esc(url.replace(/^https:/,'webcal:'))}">애플 캘린더에 추가</a><button class="btn ghost sm" data-act="icscopy">주소 복사</button><button class="link" data-act="icsmake">주소 새로 만들기</button></div>`:`<button class="btn ghost sm" data-act="icsmake">구독 주소 만들기</button>`}</div>`;
-  return (feat('drive')?drive:'')+(feat('ai')?ai:'')+''||'<p class="empty">켜둔 연결 기능이 없어요.</p>';
+  return drive+(feat('ai')?ai:'')+''||'<p class="empty">켜둔 연결 기능이 없어요.</p>';
 }
 
 ICON.tasks=ICON.checklist;TINT.tasks='c3';
@@ -1914,9 +1980,9 @@ document.addEventListener('submit',e=>{
 
 
 /* ===== v13: 이번 달, 이번 달 목표, 폰 홈 접기, 자동 백업, 사용하는 기능 ===== */
-const FEATS=[['routines','🔁','반복 일정','매일, 매주 반복되는 할 일'],['inprog','📚','읽는 중 / 작업 중','홈에 진행 중인 책과 작업 표시'],['inbox','📮','메일·문서 정리함','메일이나 파일을 할 일로 정리'],['ai','✨','AI 메일 정리','Gemini로 메일 요약 (설정 필요)'],['drive','📁','구글 드라이브 파일함','파일을 Drive에 올리기 (설정 필요)']];
-function feat(k){const f=(state.homePrefs&&state.homePrefs.feat)||{};if(k in f)return !!f[k];if(k==='ai')return false;if(k==='drive')return driveConfigured();return true}
-const blockOn=b=>!((b.type==='files'&&!feat('drive'))||(b.type==='inbox'&&!feat('inbox')));
+const FEATS=[['routines','🔁','반복 일정','매일, 매주 반복되는 할 일'],['inprog','📚','읽는 중 / 작업 중','홈에 진행 중인 책과 작업 표시'],['inbox','📮','메일·문서 정리함','메일이나 파일을 할 일로 정리'],['ai','✨','AI 메일 정리','Gemini로 메일 요약 (설정 필요)']];
+function feat(k){const f=(state.homePrefs&&state.homePrefs.feat)||{};if(k in f)return !!f[k];if(k==='ai')return false;return true}
+const blockOn=b=>!(b.type==='inbox'&&!feat('inbox'));
 function monthInfo(){
   const m=TODAY.slice(0,7),[Y,M]=m.split('-').map(Number),dim=new Date(Y,M,0).getDate(),d=parse(TODAY).getDate();
   const goals=[];state.spaces.forEach(sp=>sp.blocks.forEach(b=>{if(b.type!=='goals')return;(state.data[b.id]||[]).forEach(g=>{const inM=(g.due||'').slice(0,7)===m||g.ms.some(x=>x.date.slice(0,7)===m)||goalTodos(b,g).some(t=>t.date.slice(0,7)===m);if(inM)goals.push({g,sp,b})})}));
@@ -2573,6 +2639,7 @@ function render(){
   const I={home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-5h-6v5H5a1 1 0 0 1-1-1z"/></svg>',tt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',sp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4" y="4" width="7" height="7"/><rect x="13" y="4" width="7" height="7"/><rect x="4" y="13" width="7" height="7"/><rect x="13" y="13" width="7" height="7"/></svg>',set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'};
   const tb=document.getElementById('tabbar');tb.classList.add('five');
   tb.innerHTML=`<button class="tab" data-view="home"${ui.view==='home'?' aria-current="page"':''}>${I.home}<span>홈</span></button><button class="tab" data-view="tt"${ui.view==='tt'?' aria-current="page"':''}>${I.tt}<span>시간표</span></button><button class="tab" data-act="dlg" data-d="spaces"${cur?' aria-current="page"':''}>${I.sp}<span>${cur?esc(cur.name):'공간'}</span></button><button class="tab" data-act="dlg" data-d="search"${ui.dlg==='search'?' aria-current="page"':''}>${ICON.search}<span>검색</span></button><button class="tab" data-view="settings"${ui.view==='settings'?' aria-current="page"':''}>${I.set}<span>관리</span></button>`;
+  document.body.classList.toggle('home-wide',ui.view==='home');
   const V=document.getElementById('view');V.dataset.v=ui.view==='home'||ui.view==='settings'||ui.view==='tt'?ui.view:'space';
   V.innerHTML=ui.view==='home'?pinbar()+home():ui.view==='settings'?settings():ui.view==='tt'?ttPage():pinbar()+spacePage(spaceOf(ui.view));
   document.title=wsName();
@@ -2633,6 +2700,64 @@ function decorate(){
   document.querySelectorAll('.pinbar > span[aria-hidden]').forEach(p=>{if(p.dataset.e)return;p.dataset.e=1;p.innerHTML=ico('pin')});
   document.querySelectorAll('.rtn .st').forEach(s=>{if(s.dataset.e)return;s.dataset.e=1;s.textContent=s.textContent.replace('🔥 ','').trim()+' 연속'});
 }
+
+/* ===== v24: 작업물에 파일 첨부 (Google Drive) ===== */
+(()=>{
+  const W=LT.works,row0=W.row,extra0=W.extra;
+  W.row=(i,b)=>{const fs=i.files||[];return row0(i,b)+(fs.length?`<div class="wfiles">${fs.map(f=>{const ext=(fileExt(f.name)||'파일').toUpperCase().slice(0,4);return `<span class="wf"><a ${f.link?`href="${esc(safeUrl(f.link))}" target="_blank" rel="noopener"`:''} title="${esc(f.name)}">${f.thumb?`<img src="${f.thumb}" alt="" loading="lazy">`:`<span class="wfx">${ext}</span>`}<span class="wfn">${esc(f.name)}</span></a><button class="icon" data-act="wfdel" data-b="${b.id}" data-id="${i.id}" data-f="${f.id}" aria-label="첨부 빼기">×</button></span>`}).join('')}</div>`:'')+(ui.inBusy[b.id+'|'+i.id]?`<div class="small">${esc(ui.inBusy[b.id+'|'+i.id])}</div>`:`<label class="wup">${ico('link','sm')}파일 첨부<input type="file" hidden multiple data-wup="${b.id}|${i.id}"></label>`)};
+})();
+async function worksUpload(bid,iid,list){
+  const b=blockOf(bid),sp=state.spaces.find(s=>s.blocks.includes(b)),it=b&&byId(data(b),iid);if(!it||!sp||!list||!list.length)return;
+  if(!driveConfigured()){toast('관리 › 연결에서 Google Drive를 먼저 연결해 주세요');return}
+  try{await getToken()}catch(e){toast(e.message);return}
+  const k=bid+'|'+iid;let n=0;
+  for(const f of Array.from(list)){
+    ui.inBusy[k]=`올리는 중 ${n+1}/${list.length}: ${f.name}`;render();
+    try{const [meta,thumb]=await Promise.all([driveUpload(f,sp,'작업물'),makeThumb(f)]);(it.files=it.files||[]).push({id:uid(),name:f.name,mime:f.type,size:f.size,date:TODAY,driveId:meta.id,link:meta.webViewLink||'',thumb});n++;save()}
+    catch(e){toast(f.name+': '+(e.message||'올리지 못했어요'))}
+  }
+  ui.inBusy[k]='';render();if(n)toast(`${n}개를 Drive의 ${sp.name} › 작업물 폴더에 올렸어요`);
+}
+document.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.wup)return;const fl=Array.from(t.files||[]);t.value='';const[bid,iid]=t.dataset.wup.split('|');worksUpload(bid,iid,fl)});
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-act="wfdel"]');if(!el)return;const it=byId(data(blockOf(el.dataset.b)),el.dataset.id);if(!it)return;if(!confirm('이 첨부를 작업물에서 뺄까요? Google Drive에 있는 파일은 지워지지 않아요.'))return;it.files=(it.files||[]).filter(f=>f.id!==el.dataset.f);save();render()});
+/* 작업물 추가 칸에서 바로 첨부 */
+document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset||!f.dataset.list)return;const b=blockOf(f.dataset.list);if(!b||b.type!=='works')return;const inp=f.querySelector('input[type=file][data-wnew]');const fl=inp?Array.from(inp.files||[]):[];if(!fl.length)return;const it=data(b)[0];if(it)setTimeout(()=>worksUpload(b.id,it.id,fl),0)});
+
+/* ===== v26: 홈 위클리 할 일 (노트북) — 폰은 하루 단위 그대로 ===== */
+function weeklyBoard(){
+  const ds=[...Array(7)].map((_,i)=>addDays(ui.week,i)),AM=allMs().filter(x=>!msDupe(x));
+  const T=state.todos.filter(t=>t.date>=ds[0]&&t.date<=ds[6]),M=AM.filter(x=>x.m.date>=ds[0]&&x.m.date<=ds[6]);
+  const tot=T.length+M.length,dn=T.filter(t=>t.done).length+M.filter(x=>x.m.done).length;
+  const over=state.todos.filter(t=>t.date<TODAY&&!t.done).length+AM.filter(x=>x.m.date<TODAY&&!x.m.done).length;
+  const it=t=>{const G=t.goal&&findGoal(t.goal);return `<div class="ti2 ${SPC(t.space)}${t.done?' done':''}" data-act="toggle" data-id="${t.id}" draggable="true" data-wt="${t.id}" title="${esc(spName(t.space))}${t.done?' · 완료':''} · 누르면 완료 표시"><span class="tx">${esc(t.text)}</span>${G?`<span class="gi" title="${esc(G.g.title)}">${ico('target','sm')}</span>`:''}<span class="acts"><button class="icon" data-act="wedit" data-id="${t.id}" aria-label="수정">${PEN}</button><button class="icon" data-act="deltodo" data-id="${t.id}" aria-label="삭제">×</button></span></div>`};
+  const mi=x=>`<div class="ti2 ${SPC(x.sp.id)}${x.m.done?' done':''}" data-act="ms" data-b="${x.b.id}" data-g="${x.g.id}" data-id="${x.m.id}" title="${esc(x.g.title)} · 누르면 완료 표시"><span class="tx">${esc(x.m.title)}</span><span class="gi">${ico('target','sm')}</span></div>`;
+  const cell=(d,i)=>{const L=state.todos.filter(t=>t.date===d).sort((a,b)=>a.done-b.done),ML=AM.filter(x=>x.m.date===d),n=L.length+ML.length,k=L.filter(t=>t.done).length+ML.filter(x=>x.m.done).length;
+    return `<div class="dc${d===TODAY?' today':''}${d<TODAY?' past':''}" data-wday="${d}"><div class="dh"><span class="wd">${WD[i]}</span><b>${parse(d).getDate()}</b>${d===TODAY?'<span class="tg">오늘</span>':''}<span class="n">${n?k+'/'+n:''}</span></div><div class="dl">${L.map(it).join('')}${ML.map(mi).join('')}</div>${ui.wadd===d?`<form class="wadd" data-wadd="${d}"><input name="text" placeholder="할 일" required aria-label="${md(d)} 할 일" autocomplete="off"><select name="space" aria-label="공간"><option value="">기타</option>${state.spaces.map(s=>`<option value="${s.id}"${LS.get('wsp')===s.id?' selected':''}>${esc(s.name)}</option>`).join('')}</select></form>`:`<button class="add" data-act="waddopen" data-d="${d}">+ 추가</button>`}</div>`};
+  const sids=[...new Set([...T.map(t=>t.space||''),...M.map(x=>x.sp.id)])];
+  const sum=`<div class="dc sumc"><div class="dh"><span class="wd">이번 주</span><b>${dn}/${tot}</b><span class="n">완료</span></div><div class="bar6"><i style="width:${tot?Math.round(dn/tot*100):0}%"></i></div><div class="legend6">${sids.map(id=>`<span class="${SPC(id)}"><i></i>${esc(spName(id))} ${T.filter(t=>(t.space||'')===id).length+M.filter(x=>x.sp.id===id).length}개</span>`).join('')||'<span>아직 할 일이 없어요</span>'}</div><p class="small" style="margin:10px 4px 0">누르면 완료 · 끌어서 다른 날로</p></div>`;
+  const thisWeek=ui.week===monday(TODAY);
+  return `<section class="wkb"><div class="hd"><h2>이번 주 할 일</h2><span class="nv"><button class="ar" data-act="wk" data-n="-7" aria-label="지난주">‹</button><b>${md(ds[0])} – ${md(ds[6])}</b><button class="ar" data-act="wk" data-n="7" aria-label="다음 주">›</button>${thisWeek?'':'<button class="lk" data-act="gotoday">이번 주로</button>'}</span><span class="r"><button class="lk" data-view="tt">시간표 ›</button><button class="lk" data-act="hdone">완료한 일</button></span></div>
+  ${over&&thisWeek?`<div class="ovb"><b>못 한 일 ${over}개</b> · 원하는 날로 끌어다 놓거나<button class="lk" data-act="dlg" data-d="overdue">한 번에 정리</button></div>`:''}
+  ${ui.hdone?doneHistory():`<div class="w7">${ds.map(cell).join('')}${sum}</div>`}</section>`;
+}
+function home(){
+  return `<div class="deskonly">${hero()}${monthStrip()}</div><div class="mobonly">${dpills()}</div>${boardPanel()}<div class="deskonly">${weeklyBoard()}</div><div class="hgrid v26"><div class="mobonly">${weekPanel('')}</div>${routineCard()}<div class="deskonly">${foldPanels()}</div></div><details class="more6 mobonly"${ui.more6?' open':''}><summary>더 보기 · 이번 달 목표, 읽는 중, 작업 중, 이번 주 진행 ›</summary>${foldPanels()}</details>`;
+}
+document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(a==='wedit'){e.stopPropagation();ui.ttEdit=el.dataset.id;openDlg('ttedit');return}
+  if(a==='waddopen'){ui.wadd=el.dataset.d;render();setTimeout(()=>{const i=document.querySelector(`form[data-wadd="${ui.wadd}"] input`);i&&i.focus()},20);return}
+});
+document.addEventListener('submit',e=>{const f=e.target;if(!f.dataset||!f.dataset.wadd)return;e.preventDefault();const fd=Object.fromEntries(new FormData(f)),tx=String(fd.text||'').trim();if(!tx)return;
+  state.todos.push({id:uid(),text:tx,date:f.dataset.wadd,space:fd.space||'',done:false,goal:''});LS.set('wsp',fd.space||'');save();render();
+  setTimeout(()=>{const i=document.querySelector(`form[data-wadd="${ui.wadd}"] input`);i&&i.focus()},20)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui.wadd){ui.wadd=null;render()}});
+document.addEventListener('focusout',e=>{const f=e.target.closest&&e.target.closest('form[data-wadd]');if(!f)return;setTimeout(()=>{if(ui.wadd&&!document.activeElement?.closest?.('form[data-wadd]')){const i=f.querySelector('input');if(!i||!i.value.trim()){ui.wadd=null;render()}}},150)});
+/* 끌어서 다른 날로 (노트북) */
+let WDRAG=null;
+document.addEventListener('dragstart',e=>{const t=e.target.closest&&e.target.closest('[data-wt]');if(!t)return;WDRAG=t.dataset.wt;t.classList.add('drag');try{e.dataTransfer.setData('text/plain',WDRAG);e.dataTransfer.effectAllowed='move'}catch(_){}});
+document.addEventListener('dragend',()=>{WDRAG=null;document.querySelectorAll('.dc.over').forEach(x=>x.classList.remove('over'));document.querySelectorAll('.ti2.drag').forEach(x=>x.classList.remove('drag'))});
+document.addEventListener('dragover',e=>{if(!WDRAG)return;const c=e.target.closest&&e.target.closest('[data-wday]');if(!c)return;e.preventDefault();document.querySelectorAll('.dc.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')});
+document.addEventListener('drop',e=>{if(!WDRAG)return;const c=e.target.closest&&e.target.closest('[data-wday]');if(!c)return;e.preventDefault();e.stopPropagation();const t=byId(state.todos,WDRAG);WDRAG=null;if(t&&t.date!==c.dataset.wday){t.date=c.dataset.wday;save();toast(md(t.date)+'로 옮겼어요')}render()},true);
 
 render();
 initSync();
